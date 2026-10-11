@@ -1,0 +1,54 @@
+# Pickle Match - Requirements
+# Backend Dependencies (Node.js)
+# ================================
+
+# Production Dependencies
+bcrypt@^6.0.0
+cors@^2.8.6
+dotenv@^18.0.7
+express@^5.3.0
+express-validator@^7.3.2
+helmet@^8.3.0
+jsonwebtoken@^9.0.3
+nodemailer@^10.1.0
+pg@^8.23.1
+pg-hstore@^2.3.4
+sequelize@^6.37.8
+
+# Development Dependencies
+nodemon@^3.1.14
+swagger-jsdoc@^6.3.0
+swagger-ui-express@^5.0.1
+
+# Frontend Dependencies (Node.js)
+# ================================
+
+# Production Dependencies
+@phosphor-icons/react@^2.1.10
+bootstrap@^5.3.8
+bootstrap-icons@^1.13.2
+date-fns@^4.4.0
+motion@^14.1.0
+react@^19.2.8
+react-dom@^19.2.8
+react-hook-form@^7.89.0
+react-router-dom@^7.18.4
+
+# Development Dependencies
+@eslint/js@^10.0.1
+@tailwindcss/vite@^4.3.3
+@types/react@^19.2.18
+@types/react-dom@^19.2.7
+@vitejs/plugin-react@^6.1.1
+eslint@^10.10.0
+eslint-plugin-react-hooks@^7.1.1
+eslint-plugin-react-refresh@^0.5.6
+globals@^17.12.0
+tailwindcss@^4.3.3
+vite@^8.3.0
+
+# System Requirements
+# ===================
+# Node.js >= 18.0.0
+# PostgreSQL >= 14.0
+# npm >= 9.0.0
