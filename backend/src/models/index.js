@@ -1,16 +1,13 @@
 const User = require("./User");
-const Venue = require("./Venue");
 const Session = require("./Session");
 const SessionParticipant = require("./SessionParticipant");
 const Notification = require("./Notification");
 const Review = require("./Review");
 const Report = require("./Report");
+const PickleballCourt = require("./PickleballCourt");
 
 User.hasMany(Session, { foreignKey: "organizer_id", as: "organizedSessions" });
 Session.belongsTo(User, { foreignKey: "organizer_id", as: "organizer" });
-
-Venue.hasMany(Session, { foreignKey: "venue_id", as: "sessions" });
-Session.belongsTo(Venue, { foreignKey: "venue_id", as: "venue" });
 
 Session.hasMany(SessionParticipant, { foreignKey: "session_id", as: "participants" });
 SessionParticipant.belongsTo(Session, { foreignKey: "session_id", as: "session" });
@@ -42,12 +39,15 @@ Report.belongsTo(User, { foreignKey: "reported_user_id", as: "reportedUser" });
 Session.hasMany(Report, { foreignKey: "session_id", as: "reports" });
 Report.belongsTo(Session, { foreignKey: "session_id", as: "session" });
 
+User.hasMany(PickleballCourt, { foreignKey: "submitted_by", as: "submittedCourts" });
+PickleballCourt.belongsTo(User, { foreignKey: "submitted_by", as: "submitter" });
+
 module.exports = {
   User,
-  Venue,
   Session,
   SessionParticipant,
   Notification,
   Review,
   Report,
+  PickleballCourt,
 };

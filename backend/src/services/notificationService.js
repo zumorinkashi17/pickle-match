@@ -68,15 +68,7 @@ const getUnreadCount = async (userId) => {
 };
 
 const notifySessionCreated = async (sessionId) => {
-  const session = await Session.findByPk(sessionId, {
-    include: [
-      {
-        model: Venue,
-        as: "venue",
-        attributes: ["venue_name", "city_or_area"],
-      },
-    ],
-  });
+  const session = await Session.findByPk(sessionId);
 
   if (!session) return;
 
@@ -91,7 +83,7 @@ const notifySessionCreated = async (sessionId) => {
   const notifications = users.map((user) => ({
     user_id: user.id,
     title: "New Pickleball Session",
-    message: `New session "${session.session_title}" at ${session.venue.venue_name} on ${session.session_date}`,
+    message: `New session "${session.session_title}" on ${session.session_date}`,
     related_session_id: sessionId,
   }));
 
@@ -236,7 +228,6 @@ const notifySessionUpdated = async (sessionId, changes) => {
   if (changes.session_date) changeMessages.push(`date changed to ${changes.session_date}`);
   if (changes.start_time) changeMessages.push(`start time changed to ${changes.start_time}`);
   if (changes.end_time) changeMessages.push(`end time changed to ${changes.end_time}`);
-  if (changes.venue_id) changeMessages.push("venue changed");
   if (changes.session_title) changeMessages.push(`title changed to "${changes.session_title}"`);
 
   if (changeMessages.length === 0) return;

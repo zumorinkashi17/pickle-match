@@ -17,14 +17,6 @@ const Session = sequelize.define(
         key: "id",
       },
     },
-    venue_id: {
-      type: DataTypes.UUID,
-      allowNull: false,
-      references: {
-        model: "venues",
-        key: "id",
-      },
-    },
     session_title: {
       type: DataTypes.STRING(255),
       allowNull: false,
@@ -50,7 +42,7 @@ const Session = sequelize.define(
       },
     },
     status: {
-      type: DataTypes.ENUM("draft", "published", "cancelled", "completed"),
+      type: DataTypes.ENUM("draft", "published", "full", "completed", "cancelled"),
       allowNull: false,
       defaultValue: "draft",
     },

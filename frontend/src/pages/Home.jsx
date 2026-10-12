@@ -33,6 +33,7 @@ const benefits = [
 ];
 
 function formatNumber(num) {
+  if (num == null || isNaN(num)) return "—";
   if (num >= 1000000) return (num / 1000000).toFixed(1) + "M+";
   if (num >= 1000) return (num / 1000).toFixed(1) + "K+";
   return num.toString();
@@ -65,7 +66,7 @@ export function Home() {
 
   const dynamicStats = stats ? [
     { value: formatNumber(stats.total_players), label: "Active Players" },
-    { value: formatNumber(stats.active_venues), label: "Courts Listed" },
+    { value: formatNumber(stats.active_venues ?? stats.total_venues), label: "Courts Listed" },
     { value: formatNumber(stats.completed_sessions), label: "Games Completed" },
     { value: formatNumber(stats.sessions_this_week), label: "Games This Week" },
   ] : [

@@ -1,13 +1,8 @@
-const { Session, SessionParticipant, User, Venue, Notification } = require("../models");
+const { Session, SessionParticipant, User, Notification } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
 
 const createSession = async (organizerId, sessionData) => {
-  const venue = await Venue.findByPk(sessionData.venue_id);
-  if (!venue || !venue.is_active) {
-    throw new AppError("Venue not found or inactive", 404);
-  }
-
   const session = await Session.create({
     ...sessionData,
     organizer_id: organizerId,
@@ -32,11 +27,6 @@ const getSessionById = async (sessionId, userId = null) => {
         model: User,
         as: "organizer",
         attributes: ["id", "display_name", "profile_image", "skill_level"],
-      },
-      {
-        model: Venue,
-        as: "venue",
-        attributes: ["id", "venue_name", "address", "city_or_area"],
       },
       {
         model: SessionParticipant,
@@ -83,13 +73,11 @@ const getSessions = async (filters = {}, userId = null) => {
   const {
     page = 1,
     limit = 10,
-    venue_id,
     skill_level,
     playing_format,
     status,
     date_from,
     date_to,
-    city_or_area,
     has_open_slots,
     sort_by = "session_date",
     sort_order = "asc",
@@ -98,7 +86,6 @@ const getSessions = async (filters = {}, userId = null) => {
   const offset = (page - 1) * limit;
   const where = {};
 
-  if (venue_id) where.venue_id = venue_id;
   if (skill_level) where.skill_level = skill_level;
   if (playing_format) where.playing_format = playing_format;
   if (status) where.status = status;
@@ -112,11 +99,6 @@ const getSessions = async (filters = {}, userId = null) => {
       attributes: ["id", "display_name", "profile_image", "skill_level"],
     },
     {
-      model: Venue,
-      as: "venue",
-      attributes: ["id", "venue_name", "address", "city_or_area"],
-    },
-    {
       model: SessionParticipant,
       as: "participants",
       include: [
@@ -128,11 +110,6 @@ const getSessions = async (filters = {}, userId = null) => {
       ],
     },
   ];
-
-  if (city_or_area) {
-    include[1].where = { city_or_area: { [Op.iLike]: `%${city_or_area}%` } };
-    include[1].required = true;
-  }
 
   const { count, rows } = await Session.findAndCountAll({
     where,
@@ -221,7 +198,6 @@ const updateSession = async (sessionId, organizerId, updateData) => {
     "skill_level",
     "max_players",
     "estimated_cost_per_player",
-    "venue_id",
   ];
 
   for (const key of allowedUpdates) {
@@ -328,11 +304,6 @@ const getUserSessions = async (userId, role = "all") => {
   const sessions = await Session.findAll({
     where,
     include: [
-      {
-        model: Venue,
-        as: "venue",
-        attributes: ["id", "venue_name", "address", "city_or_area"],
-      },
       {
         model: SessionParticipant,
         as: "participants",

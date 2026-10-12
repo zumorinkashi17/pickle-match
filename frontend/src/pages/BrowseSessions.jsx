@@ -1,76 +1,25 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { sessionService } from "../services/sessionService";
-import { venueService } from "../services/venueService";
-import { SearchFilters } from "../components/SearchFilters";
 import { SessionCard } from "../components/SessionCard";
-import { LoadingSpinner } from "../components/LoadingSpinner";
-
-const PLAYING_FORMATS = [
-  { value: "singles", label: "Singles" },
-  { value: "doubles", label: "Doubles" },
-];
-
-const SKILL_LEVELS = [
-  { value: "beginner", label: "Beginner" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
-  { value: "expert", label: "Expert" },
-  { value: "all", label: "All Levels" },
-];
-
-const STATUS_LABELS = {
-  published: "Open",
-  full: "Full",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  draft: "Draft",
-};
-
-const STATUS_COLORS = {
-  published: "success",
-  full: "warning",
-  completed: "secondary",
-  cancelled: "danger",
-  draft: "info",
-};
+import { SearchFilters } from "../components/SearchFilters";
 
 export function BrowseSessions() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 12, totalPages: 1 });
-  const [venues, setVenues] = useState([]);
+  const [hasActiveFilters, setHasActiveFilters] = useState(false);
 
   const initialFilters = {};
-  searchParams.forEach((value, key) => {
-    initialFilters[key] = value;
-  });
-
-  useEffect(() => {
-    const loadVenues = async () => {
-      try {
-        const response = await venueService.list({ limit: 100, is_active: "true" });
-        setVenues(response.data);
-      } catch (error) {
-        console.error("Failed to load venues:", error);
-      }
-    };
-    loadVenues();
-  }, []);
+  searchParams.forEach((value, key) => { initialFilters[key] = value; });
 
   const fetchSessions = async (params = {}) => {
     setLoading(true);
     try {
-      const queryParams = {
-        page: params.page || 1,
-        limit: 12,
-        ...params,
-      };
+      const queryParams = { page: params.page || 1, limit: 12, ...params };
       Object.keys(queryParams).forEach((key) => {
-        if (queryParams[key] === "" || queryParams[key] === false) {
-          delete queryParams[key];
-        }
+        if (queryParams[key] === "" || queryParams[key] === false) delete queryParams[key];
       });
       const response = await sessionService.list(queryParams);
       setSessions(response.data);
@@ -84,13 +33,22 @@ export function BrowseSessions() {
 
   const handleSearch = (filters) => {
     const params = new URLSearchParams();
-    Object.entries(filters).forEach(([key, value]) => {
-      if (value !== "" && value !== false) {
+    let activeCount = 0;
+    Object.entries(filters).forEach(([key, value]) => { 
+      if (value !== "" && value !== false) { 
         params.set(key, value);
+        activeCount++;
       }
     });
-    setSearchParams(params);
+    setHasActiveFilters(activeCount > 0);
+    setSearchParams(params, { replace: true });
     fetchSessions({ ...filters, page: 1 });
+  };
+
+  const handleReset = () => {
+    setSearchParams({}, { replace: true });
+    setHasActiveFilters(false);
+    fetchSessions({});
   };
 
   const handlePageChange = (page) => {
@@ -99,99 +57,95 @@ export function BrowseSessions() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  useEffect(() => {
-    fetchSessions(initialFilters);
-  }, []);
+  useEffect(() => { fetchSessions(initialFilters); }, []);
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center py-5">
-        <LoadingSpinner size="large" />
+      <div className="browse-loading">
+        <div className="spinner" aria-label="Loading sessions..." />
       </div>
     );
   }
 
+  const pageNumbers = [];
+  if (pagination.totalPages <= 5) {
+    for (let i = 1; i <= pagination.totalPages; i++) pageNumbers.push(i);
+  } else if (pagination.page <= 3) {
+    for (let i = 1; i <= 5; i++) pageNumbers.push(i);
+  } else if (pagination.page >= pagination.totalPages - 2) {
+    for (let i = pagination.totalPages - 4; i <= pagination.totalPages; i++) pageNumbers.push(i);
+  } else {
+    for (let i = pagination.page - 2; i <= pagination.page + 2; i++) pageNumbers.push(i);
+  }
+
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h1 className="h3 fw-bold mb-1">Find a Game</h1>
-          <p className="text-muted mb-0">Discover pickleball sessions near you</p>
+    <div className="browse-sessions">
+      <header className="browse-header">
+        <div className="header-content">
+          <h1 className="browse-title">Find a Game</h1>
+          <p className="browse-subtitle">Discover pickleball sessions near you</p>
         </div>
-        <div className="text-muted small">
+        <div className="browse-count">
           {pagination.total} session{pagination.total !== 1 ? "s" : ""} found
         </div>
-      </div>
+      </header>
 
-      <div className="row">
-        <aside className="col-lg-3 mb-4">
-          <SearchFilters onSearch={handleSearch} initialFilters={initialFilters} />
-        </aside>
+      <SearchFilters onSearch={handleSearch} initialFilters={initialFilters} totalSessions={pagination.total} loading={loading} />
 
-        <main className="col-lg-9">
-          {sessions.length === 0 ? (
-            <div className="text-center py-5">
-              <i className="bi bi-search text-muted" style={{ fontSize: "4rem" }}></i>
-              <h4 className="mt-3 text-muted">No sessions found</h4>
-              <p className="text-muted">Try adjusting your filters or create a new session</p>
+      <main className="browse-main">
+        {sessions.length === 0 ? (
+          <div className={`browse-empty ${hasActiveFilters ? 'browse-empty--filtered' : ''}`}>
+            <div className="browse-empty__icon" aria-hidden="true">
+              <i className="bi bi-search" aria-hidden="true"></i>
             </div>
-          ) : (
-            <>
-              <div className="row g-4">
-                {sessions.map((session) => (
-                  <div key={session.id} className="col-md-6 col-lg-4">
-                    <SessionCard session={session} />
-                  </div>
-                ))}
-              </div>
+            <h3>No sessions found</h3>
+            <p>
+              {hasActiveFilters
+                ? "No sessions match your current filters."
+                : "There are no sessions available at the moment."}
+            </p>
+            {hasActiveFilters && (
+              <button type="button" className="browse-empty__action" onClick={handleReset}>
+                <i className="bi bi-x-circle" aria-hidden="true"></i> Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="sessions-grid" role="list">
+              {sessions.map((session) => (
+                <div key={session.id} className="grid-item" role="listitem">
+                  <SessionCard session={session} />
+                </div>
+              ))}
+            </div>
 
-              {pagination.totalPages > 1 && (
-                <nav aria-label="Sessions pagination" className="mt-4">
-                  <ul className="pagination justify-content-center">
-                    <li className={`page-item ${pagination.page === 1 ? "disabled" : ""}`}>
-                      <button
-                        className="page-link"
-                        onClick={() => handlePageChange(pagination.page - 1)}
-                        disabled={pagination.page === 1}
-                      >
-                        <i className="bi bi-chevron-left"></i>
+            {pagination.totalPages > 1 && (
+              <nav className="pagination-nav" aria-label="Sessions pagination">
+                <ul className="pagination-list">
+                  <li className={`page-item ${pagination.page === 1 ? "disabled" : ""}`}>
+                    <button className="page-btn" onClick={() => handlePageChange(pagination.page - 1)} disabled={pagination.page === 1} aria-label="Previous page">
+                      <i className="bi bi-chevron-left" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                  {pageNumbers.map((pageNum) => (
+                    <li key={pageNum} className={`page-item ${pagination.page === pageNum ? "active" : ""}`}>
+                      <button className="page-btn" onClick={() => handlePageChange(pageNum)} aria-label={`Page ${pageNum}`} aria-current={pagination.page === pageNum ? "page" : undefined}>
+                        {pageNum}
                       </button>
                     </li>
-                    {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
-                      let pageNum;
-                      if (pagination.totalPages <= 5) {
-                        pageNum = i + 1;
-                      } else if (pagination.page <= 3) {
-                        pageNum = i + 1;
-                      } else if (pagination.page >= pagination.totalPages - 2) {
-                        pageNum = pagination.totalPages - 4 + i;
-                      } else {
-                        pageNum = pagination.page - 2 + i;
-                      }
-                      return (
-                        <li key={pageNum} className={`page-item ${pagination.page === pageNum ? "active" : ""}`}>
-                          <button className="page-link" onClick={() => handlePageChange(pageNum)}>
-                            {pageNum}
-                          </button>
-                        </li>
-                      );
-                    })}
-                    <li className={`page-item ${pagination.page === pagination.totalPages ? "disabled" : ""}`}>
-                      <button
-                        className="page-link"
-                        onClick={() => handlePageChange(pagination.page + 1)}
-                        disabled={pagination.page === pagination.totalPages}
-                      >
-                        <i className="bi bi-chevron-right"></i>
-                      </button>
-                    </li>
-                  </ul>
-                </nav>
-              )}
-            </>
-          )}
-        </main>
-      </div>
+                  ))}
+                  <li className={`page-item ${pagination.page === pagination.totalPages ? "disabled" : ""}`}>
+                    <button className="page-btn" onClick={() => handlePageChange(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} aria-label="Next page">
+                      <i className="bi bi-chevron-right" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                </ul>
+              </nav>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

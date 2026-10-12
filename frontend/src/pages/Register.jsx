@@ -3,13 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { useAuth } from "../hooks/useAuth";
 import { authService } from "../services/authService";
-
-const SKILL_LEVELS = [
-  { value: "beginner", label: "Beginner" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
-  { value: "expert", label: "Expert" },
-];
+import Swal from "sweetalert2";
 
 function PasswordRequirements({ password }) {
   const requirements = useMemo(() => {
@@ -142,8 +136,6 @@ export function Register() {
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [verificationError, setVerificationError] = useState("");
   const [resendLoading, setResendLoading] = useState(false);
-  const [countdown, setCountdown] = useState(900); // 15 minutes in seconds
-  const [countdownActive, setCountdownActive] = useState(false);
 
   const {
     register,
@@ -154,44 +146,6 @@ export function Register() {
 
   const password = watch("password");
 
-  // Countdown timer effect
-  useEffect(() => {
-    if (!countdownActive) return;
-    const interval = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          setCountdownActive(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [countdownActive]);
-
-  // Auto-resend when 30 seconds remaining
-  useEffect(() => {
-    if (countdown === 30 && countdownActive) {
-      handleResendCode();
-    }
-  }, [countdown, countdownActive]);
-
-  const startCountdown = () => {
-    setCountdown(900);
-    setCountdownActive(true);
-  };
-
-  const resetCountdown = () => {
-    setCountdown(900);
-    setCountdownActive(false);
-  };
-
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   const onSubmit = async (data) => {
     setError("");
     setLoading(true);
@@ -200,7 +154,6 @@ export function Register() {
       if (result.requires_verification) {
         setVerificationEmail(data.email);
         setShowVerification(true);
-        startCountdown();
       } else {
         navigate("/dashboard", { replace: true });
       }
@@ -220,6 +173,20 @@ export function Register() {
     setVerificationLoading(true);
     try {
       await authService.verify(verificationEmail, verificationCode);
+      setShowVerification(false);
+      await Swal.fire({
+        icon: "success",
+        title: "Verified!",
+        text: "Email verified successfully.",
+        timer: 3000,
+        timerProgressBar: true,
+        showConfirmButton: false,
+        position: "center",
+        toast: true,
+        customClass: {
+          popup: "swal-small",
+        },
+      });
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setVerificationError(err.message || "Invalid code. Please try again.");
@@ -228,18 +195,17 @@ export function Register() {
     }
   };
 
-  const handleResendCode = async () => {
+const handleResendCode = async () => {
     setResendLoading(true);
     try {
       await authService.resendCode(verificationEmail);
+      setVerificationError("");
     } catch (err) {
       setVerificationError(err.message || "Failed to resend code");
     } finally {
       setResendLoading(false);
     }
-resetCountdown();
-      startCountdown();
-    };
+  };
     // If showing verification modal, render it instead of the form
     if (showVerification) {
       return (
@@ -271,26 +237,9 @@ resetCountdown();
               <p style={{ color: '#64748b', margin: 0, fontSize: '1rem' }}>
                 We sent a 6-digit code to <strong>{verificationEmail}</strong>
               </p>
-              {countdownActive && (
-                <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#84cc16" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                  <span style={{
-                    fontSize: '1rem',
-                    fontWeight: 600,
-                    color: countdown <= 60 ? '#ef4444' : '#84cc16',
-                    fontFamily: 'monospace',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}>
-                    {formatTime(countdown)}
-                  </span>
-                  {countdown <= 30 && (
-                    <span style={{ fontSize: '0.75rem', color: '#f59e0b' }}>Auto-resending...</span>
-                  )}
-                </div>
-              )}
+              <p style={{ color: '#f59e0b', margin: '0.75rem 0 0', fontSize: '0.875rem' }}>
+                Didn&apos;t receive it? Check your spam folder.
+              </p>
             </div>
 
             {/* Error Alert */}
@@ -740,58 +689,6 @@ resetCountdown();
                 </span>
               </div>
               {errors.confirm_password && <p style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '0.375rem', marginBottom: 0 }}>{errors.confirm_password.message}</p>}
-            </div>
-
-            {/* Skill Level */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label htmlFor="skill_level" style={{ display: 'block', fontWeight: 500, color: '#0f172a', marginBottom: '0.5rem', fontSize: '0.875rem' }}>
-                Skill Level <span style={{ color: '#94a3b8', fontWeight: 400, fontSize: '0.8rem' }}>(Optional)</span>
-              </label>
-              <div style={{ position: 'relative' }}>
-                <select
-                  id="skill_level"
-                  style={{
-                    width: '100%',
-                    padding: '0.625rem 3rem 0.625rem 1rem',
-                    fontSize: '1rem',
-                    border: `1.5px solid ${errors.skill_level ? '#ef4444' : '#e2e8f0'}`,
-                    borderRadius: '0.75rem',
-                    background: '#fff',
-                    color: '#0f172a',
-                    outline: 'none',
-                    transition: 'all 0.2s ease',
-                    boxSizing: 'border-box',
-                    appearance: 'none',
-                    cursor: 'pointer',
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#84cc16'}
-                  onBlur={(e) => e.target.style.borderColor = errors.skill_level ? '#ef4444' : '#e2e8f0'}
-                  {...register("skill_level")}
-                >
-                  <option value="">Select your level</option>
-                  {SKILL_LEVELS.map((level) => (
-                    <option key={level.value} value={level.value}>{level.label}</option>
-                  ))}
-                </select>
-                <span style={{
-                  position: 'absolute',
-                  right: '1rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#94a3b8',
-                  pointerEvents: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                    <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                    <path d="M2 17l10 5 10-5" />
-                    <path d="M2 12l10 5 10-5" />
-                  </svg>
-                </span>
-              </div>
-              {errors.skill_level && <p style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '0.375rem', marginBottom: 0 }}>{errors.skill_level.message}</p>}
             </div>
 
             {/* Submit Button */}

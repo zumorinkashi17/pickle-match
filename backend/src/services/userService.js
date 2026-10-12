@@ -59,13 +59,6 @@ const getUserActivity = async (userId) => {
           ],
           status: { [Op.in]: ["published", "full"] },
         },
-        include: [
-          {
-            model: Venue,
-            as: "venue",
-            attributes: ["venue_name", "city_or_area"],
-          },
-        ],
       },
     ],
     order: [[{ model: Session, as: "session" }, "session_date", "ASC"]],
@@ -91,13 +84,6 @@ const getUserActivity = async (userId) => {
             { status: "cancelled" },
           ],
         },
-        include: [
-          {
-            model: Venue,
-            as: "venue",
-            attributes: ["venue_name", "city_or_area"],
-          },
-        ],
       },
     ],
     order: [[{ model: Session, as: "session" }, "session_date", "DESC"]],

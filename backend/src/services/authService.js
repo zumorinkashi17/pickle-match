@@ -79,16 +79,12 @@ const verifyEmail = async (email, code) => {
     throw new AppError("Email already verified", 400);
   }
 
-  if (!user.verification_code || !user.verification_code_expires) {
+  if (!user.verification_code) {
     throw new AppError("No verification code found. Please request a new one.", 400);
   }
 
   if (user.verification_code !== code) {
     throw new AppError("Invalid verification code", 400);
-  }
-
-  if (new Date() > user.verification_code_expires) {
-    throw new AppError("Verification code has expired. Please request a new one.", 400);
   }
 
   user.is_verified = true;

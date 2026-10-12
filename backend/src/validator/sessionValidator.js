@@ -1,11 +1,6 @@
 const { body, query, param } = require("express-validator");
 
 const createSessionValidation = [
-  body("venue_id")
-    .notEmpty()
-    .withMessage("Venue is required")
-    .isUUID()
-    .withMessage("Invalid venue ID"),
   body("session_title")
     .trim()
     .notEmpty()
@@ -70,10 +65,6 @@ const createSessionValidation = [
 
 const updateSessionValidation = [
   param("id").isUUID().withMessage("Invalid session ID"),
-  body("venue_id")
-    .optional()
-    .isUUID()
-    .withMessage("Invalid venue ID"),
   body("session_title")
     .optional()
     .trim()
@@ -132,7 +123,6 @@ const sessionQueryValidation = [
     .optional()
     .isInt({ min: 1, max: 50 })
     .withMessage("Limit must be between 1 and 50"),
-  query("venue_id").optional().isUUID().withMessage("Invalid venue ID"),
   query("skill_level")
     .optional()
     .isIn(["beginner", "intermediate", "advanced", "expert", "all"])
@@ -153,11 +143,6 @@ const sessionQueryValidation = [
     .optional()
     .isISO8601()
     .withMessage("Invalid date format. Use YYYY-MM-DD"),
-  query("city_or_area")
-    .optional()
-    .trim()
-    .isLength({ max: 100 })
-    .withMessage("City/area must be less than 100 characters"),
   query("has_open_slots")
     .optional()
     .isBoolean()

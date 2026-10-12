@@ -6,8 +6,8 @@ const swaggerSpec = require("./docs/swagger");
 
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
-const venueRoutes = require("./routes/venueRoutes");
 const userRoutes = require("./routes/userRoutes");
+const pickleballCourtRoutes = require("./routes/pickleballCourtRoutes");
 const joinRequestRoutes = require("./routes/joinRequestRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
@@ -40,8 +40,8 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/sessions", sessionRoutes);
-app.use("/api/venues", venueRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/courts", pickleballCourtRoutes);
 app.use("/api", joinRequestRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/reviews", reviewRoutes);

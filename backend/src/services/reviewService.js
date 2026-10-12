@@ -115,13 +115,6 @@ const getUserReviews = async (userId, filters = {}) => {
         model: Session,
         as: "session",
         attributes: ["id", "session_title", "session_date"],
-        include: [
-          {
-            model: Venue,
-            as: "venue",
-            attributes: ["venue_name", "city_or_area"],
-          },
-        ],
       },
     ],
     limit: parseInt(limit),

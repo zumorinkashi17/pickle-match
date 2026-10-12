@@ -1,4 +1,4 @@
-const { User, Session, SessionParticipant, Venue, Report, Review } = require("../models");
+const { User, Session, SessionParticipant, Report, Review } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
 
@@ -13,8 +13,6 @@ const getDashboardStats = async () => {
     totalParticipationRequests,
     openSessions,
     pendingReports,
-    totalVenues,
-    activeVenues,
   ] = await Promise.all([
     User.count(),
     User.count({ where: { is_active: true } }),
@@ -30,8 +28,6 @@ const getDashboardStats = async () => {
     SessionParticipant.count(),
     Session.count({ where: { status: "published" } }),
     Report.count({ where: { status: "pending" } }),
-    Venue.count(),
-    Venue.count({ where: { is_active: true } }),
   ]);
 
   const sessionsByStatus = await Session.findAll({
@@ -59,11 +55,6 @@ const getDashboardStats = async () => {
         as: "organizer",
         attributes: ["id", "display_name"],
       },
-      {
-        model: Venue,
-        as: "venue",
-        attributes: ["venue_name", "city_or_area"],
-      },
     ],
   });
 
@@ -84,8 +75,6 @@ const getDashboardStats = async () => {
       total_participation_requests: totalParticipationRequests,
       open_sessions: openSessions,
       pending_reports: pendingReports,
-      total_venues: totalVenues,
-      active_venues: activeVenues,
     },
     sessions_by_status: sessionsByStatus.map((s) => ({
       status: s.status,
@@ -207,11 +196,6 @@ const getSessions = async (filters = {}) => {
         model: User,
         as: "organizer",
         attributes: ["id", "display_name", "email"],
-      },
-      {
-        model: Venue,
-        as: "venue",
-        attributes: ["id", "venue_name", "city_or_area"],
       },
     ],
     limit: parseInt(limit),

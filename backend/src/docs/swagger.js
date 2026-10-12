@@ -43,27 +43,11 @@ const options = {
             updated_at: { type: "string", format: "date-time" },
           },
         },
-        Venue: {
-          type: "object",
-          properties: {
-            id: { type: "string", format: "uuid" },
-            venue_name: { type: "string" },
-            address: { type: "string" },
-            city_or_area: { type: "string" },
-            description: { type: "string" },
-            contact_information: { type: "string" },
-            website_url: { type: "string" },
-            is_active: { type: "boolean" },
-            created_at: { type: "string", format: "date-time" },
-            updated_at: { type: "string", format: "date-time" },
-          },
-        },
         Session: {
           type: "object",
           properties: {
             id: { type: "string", format: "uuid" },
             organizer_id: { type: "string", format: "uuid" },
-            venue_id: { type: "string", format: "uuid" },
             session_title: { type: "string" },
             description: { type: "string" },
             session_date: { type: "string", format: "date" },

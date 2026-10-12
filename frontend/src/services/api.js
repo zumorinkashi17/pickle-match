@@ -140,4 +140,4 @@ export const adminApi = {
   },
 };
 
-export { ApiError };
+export { apiRequest, ApiError };
