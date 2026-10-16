@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../contexts/AuthContext";
 
 export function Login() {
   const { login } = useAuth();
@@ -19,12 +19,17 @@ export function Login() {
     formState: { errors },
   } = useForm();
 
-  const onSubmit = async (data) => {
+  const onSubmit = async (formData) => {
     setError("");
     setLoading(true);
     try {
-      await login(data.email, data.password);
-      navigate(from, { replace: true });
+      const result = await login(formData.email, formData.password);
+      const isComplete = result.user?.display_name && result.user?.skill_level && result.user?.general_location;
+      if (!isComplete) {
+        navigate("/onboarding", { replace: true });
+      } else {
+        navigate(from, { replace: true });
+      }
     } catch (err) {
       setError(err.message || "Login failed. Please try again.");
     } finally {
@@ -102,19 +107,7 @@ export function Login() {
                 <input
                   type="email"
                   id="email"
-                  placeholder="you@example.com"
-                  style={{
-                    width: '100%',
-                    padding: '0.625rem 1rem 0.625rem 3rem',
-                    fontSize: '1rem',
-                    border: '1.5px solid #e2e8f0',
-                    borderRadius: '0.75rem',
-                    background: '#fff',
-                    color: '#0f172a',
-                    outline: 'none',
-                    transition: 'all 0.2s ease',
-                    boxSizing: 'border-box',
-                  }}
+                  placeholder="picklematch@gmail.com"
                   onFocus={(e) => e.target.style.borderColor = '#84cc16'}
                   onBlur={(e) => e.target.style.borderColor = errors.email ? '#ef4444' : '#e2e8f0'}
                   style={{

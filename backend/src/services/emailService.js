@@ -150,7 +150,107 @@ const sendVerificationEmail = async (email, code) => {
   return sendEmail({ to: email, subject, html, text });
 };
 
+const sendPasswordResetEmail = async (email, resetLink) => {
+  const subject = "Reset your PickleMatch password";
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+        <tr>
+          <td style="background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+            <!-- Header -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding-bottom: 32px;">
+                  <h1 style="margin: 0; font-size: 28px; font-weight: 700; color: #0f172a;">PickleMatch</h1>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Main Content -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding-bottom: 24px;">
+                  <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #0f172a;">Reset your password</h2>
+                  <p style="margin: 0; font-size: 16px; color: #64748b; line-height: 1.5;">
+                    You requested to reset your password. Click the button below to create a new password.
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Reset Button -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding: 32px 0;">
+                  <a href="${resetLink}" style="display: inline-block; background: #84cc16; color: #0f172a; font-weight: 600; font-size: 16px; text-decoration: none; padding: 16px 32px; border-radius: 8px; box-shadow: 0 2px 4px rgba(132, 204, 22, 0.3);">
+                    Reset Password
+                  </a>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Expiry Info -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding-top: 24px;">
+                  <p style="margin: 0; font-size: 14px; color: #94a3b8;">
+                    This link expires in <strong>1 hour</strong>. If you didn't request this, please ignore this email.
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Fallback Link -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding-top: 16px;">
+                  <p style="margin: 0; font-size: 13px; color: #94a3b8; word-break: break-all;">
+                    Or copy this link: <br><a href="${resetLink}" style="color: #84cc16;">${resetLink}</a>
+                  </p>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Footer -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="text-align: center; padding-top: 32px; border-top: 1px solid #e2e8f0;">
+                  <p style="margin: 0; font-size: 12px; color: #94a3b8;">
+                    © ${new Date().getFullYear()} PickleMatch. All rights reserved.
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </body>
+    </html>
+  `;
+
+  const text = `
+    PickleMatch - Reset your password
+    
+    You requested to reset your password. Click the link below to create a new password:
+    
+    ${resetLink}
+    
+    This link expires in 1 hour. If you didn't request this, please ignore this email.
+    
+    © ${new Date().getFullYear()} PickleMatch
+  `;
+
+  return sendEmail({ to: email, subject, html, text });
+};
+
 module.exports = {
   sendEmail,
   sendVerificationEmail,
+  sendPasswordResetEmail,
 };

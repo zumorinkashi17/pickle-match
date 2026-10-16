@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { pickleballCourtService } from "../services/pickleballCourtService";
 
 const STATES = [
   { value: "", label: "All States" },
@@ -31,7 +30,7 @@ const SURFACE_TYPES = [
 ];
 
 const DEFAULT_FILTERS = {
-  search: "", city: "", state: "", zip_code: "",
+  city: "", state: "", zip_code: "",
   surface_type: "", lighting: "", indoor: "", free_to_play: "",
   sort_by: "created_at", sort_order: "DESC",
   page: 1, limit: 20,
@@ -60,8 +59,8 @@ function Input({ label, id, type = "text", value, onChange, placeholder, classNa
   );
 }
 
-export function CourtSearchFilters({ onSearch, initialFilters = {}, totalResults = 0 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+export function CourtSearchFilters({ onSearch, initialFilters = {} }) {
+  const [, setSearchParams] = useSearchParams();
   const [expanded, setExpanded] = useState(false);
   const debounceRef = useRef(null);
 
@@ -92,7 +91,7 @@ export function CourtSearchFilters({ onSearch, initialFilters = {}, totalResults
 
   const activeFilters = Object.entries(filters)
     .filter(([k, v]) => k !== "page" && k !== "limit" && k !== "sort_by" && k !== "sort_order" && v !== DEFAULT_FILTERS[k])
-    .map(([k, v]) => ({ key: k, label: k === "search" ? v : `${k}: ${v}` }));
+    .map(([k, v]) => ({ key: k, label: `${k}: ${v}` }));
 
   const hasActiveFilters = activeFilters.length > 0;
 
@@ -118,7 +117,6 @@ export function CourtSearchFilters({ onSearch, initialFilters = {}, totalResults
           </header>
           <div className="drawer-body">
             <div className="filter-grid">
-              <Input label="Search" id="search" placeholder="Court name, address..." value={filters.search} onChange={handleChange} className="full-width" />
               <Input label="City" id="city" placeholder="City" value={filters.city} onChange={handleChange} />
               <Select label="State" id="state" value={filters.state} onChange={handleChange} options={STATES} />
               <Select label="Surface" id="surface_type" value={filters.surface_type} onChange={handleChange} options={SURFACE_TYPES} />
@@ -148,7 +146,6 @@ export function CourtSearchFilters({ onSearch, initialFilters = {}, totalResults
     <div className="filter-bar" role="search" aria-label="Court filters">
       <div className="filter-bar-inner">
         <div className="filter-row-primary">
-          <Input label="Search" id="search" placeholder="Search courts..." value={filters.search} onChange={handleChange} className="search-field" />
           <Input label="City" id="city" placeholder="City" value={filters.city} onChange={handleChange} />
           <Select label="State" id="state" value={filters.state} onChange={handleChange} options={STATES} />
         </div>

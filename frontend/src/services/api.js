@@ -1,4 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+export const TOKEN_KEY = "picklematch_token";
 
 class ApiError extends Error {
   constructor(message, status, errors) {
@@ -9,7 +11,7 @@ class ApiError extends Error {
 }
 
 async function apiRequest(path, options = {}) {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem(TOKEN_KEY);
   const headers = {
     "Content-Type": "application/json",
     ...options.headers,
@@ -33,6 +35,29 @@ async function apiRequest(path, options = {}) {
   return data;
 }
 
+async function apiUpload(path, formData) {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = {};
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new ApiError(data.message || "Upload failed", response.status, data.errors);
+  }
+
+  return data;
+}
+
 export const authApi = {
   register: (data) => apiRequest("/auth/register", { method: "POST", body: JSON.stringify(data) }),
   login: (data) => apiRequest("/auth/login", { method: "POST", body: JSON.stringify(data) }),
@@ -41,6 +66,11 @@ export const authApi = {
   getMe: () => apiRequest("/auth/me"),
   updateProfile: (data) => apiRequest("/auth/me", { method: "PUT", body: JSON.stringify(data) }),
   updatePassword: (data) => apiRequest("/auth/me/password", { method: "PUT", body: JSON.stringify(data) }),
+  uploadAvatar: (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return apiUpload("/auth/me/avatar", formData);
+  },
   getUser: (id) => apiRequest(`/auth/${id}`),
 };
 
@@ -55,6 +85,11 @@ export const sessionApi = {
   cancel: (id, reason) => apiRequest(`/sessions/${id}/cancel`, { method: "PATCH", body: JSON.stringify({ cancellation_reason: reason }) }),
   complete: (id) => apiRequest(`/sessions/${id}/complete`, { method: "PATCH" }),
   getMySessions: (role) => apiRequest(`/sessions/my-sessions${role ? `?role=${role}` : ""}`),
+  uploadPaymentQr: (file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return apiUpload("/sessions/payment-qr", formData);
+  },
 };
 
 export const venueApi = {

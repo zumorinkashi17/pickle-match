@@ -1,16 +1,17 @@
-import { Outlet, Navigate } from "react-router-dom";
+import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
-import { useAuth } from "../hooks/useAuth";
-import { LoadingSpinner } from "../components/LoadingSpinner";
+import { useAuth } from "../contexts/AuthContext";
+import { PageSkeleton, DashboardSkeleton } from "../components/Skeleton";
 
 export function UserLayout() {
   const { isAuthenticated, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center vh-100">
-        <LoadingSpinner size="large" />
+      <div className="container-page pt-24 pb-8">
+        {location.pathname === "/dashboard" ? <DashboardSkeleton /> : <PageSkeleton />}
       </div>
     );
   }
@@ -20,10 +21,10 @@ export function UserLayout() {
   }
 
   return (
-    <div className="d-flex flex-column min-vh-100">
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-grow-1 pt-5">
-        <div className="container py-4">
+      <main className="flex-1 pt-16 lg:pt-18">
+        <div className="container-page py-8">
           <Outlet />
         </div>
       </main>

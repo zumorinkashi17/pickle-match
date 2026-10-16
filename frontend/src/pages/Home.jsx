@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../contexts/AuthContext";
 import { motion } from "motion/react";
 import { publicService } from "../services/publicService";
-import { ArrowRight, Users, CalendarPlus, Bell, Shield, Sparkle, Lightning, MapPin, Clock } from "@phosphor-icons/react";
+import { ArrowRight, Users, CalendarPlus, Bell, Shield, Sparkle, Lightning, MapPin } from "@phosphor-icons/react";
 
 const features = [
   {
@@ -39,15 +39,9 @@ function formatNumber(num) {
   return num.toString();
 }
 
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-}
-
 export function Home() {
   const { isAuthenticated } = useAuth();
   const [stats, setStats] = useState(null);
-  const [featuredSessions, setFeaturedSessions] = useState([]);
   const [featuredVenues, setFeaturedVenues] = useState([]);
 
   useEffect(() => {
@@ -55,7 +49,6 @@ export function Home() {
       try {
         const response = await publicService.getStats();
         setStats(response.data.overview);
-        setFeaturedSessions(response.data.featured_sessions || []);
         setFeaturedVenues(response.data.featured_venues || []);
       } catch (err) {
         console.error("Failed to fetch landing page data:", err);
@@ -107,9 +100,8 @@ export function Home() {
               <div className="flex flex-col sm:flex-row gap-3">
                 {isAuthenticated ? (
                   <>
-                    <Link to="/browse" className="btn-primary group">
+                    <Link to="/browse" className="btn-primary">
                       Browse Sessions
-                      <ArrowRight size={18} weight="regular" className="transition-transform group-hover:translate-x-1" aria-hidden="true" />
                     </Link>
                     <Link to="/create-session" className="btn-secondary">
                       Create a Session
@@ -152,19 +144,11 @@ export function Home() {
               className="relative"
             >
               <div className="relative aspect-[4/3] lg:aspect-[5/4] rounded-[var(--radius-xl)] overflow-hidden bg-[var(--color-bg-muted)]">
-                {featuredSessions[0] ? (
-                  <img
-                    src={`https://picsum.photos/seed/pickleball-session-${featuredSessions[0].id}/800/640`}
-                    alt={`Pickleball session: ${featuredSessions[0].session_title}`}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src="/pickleball-court.jpg"
-                    alt="Pickleball court"
-                    className="w-full h-full object-cover"
-                  />
-                )}
+                <img
+                  src="/pickleball-court.jpg"
+                  alt="Pickleball court"
+                  className="w-full h-full object-cover"
+                />
                 {/* Floating stat badges */}
                 <motion.div
                   className="absolute bottom-6 left-6 bg-[var(--color-bg-elevated)]/95 backdrop-blur-sm border border-[var(--color-border)] rounded-[var(--radius-lg)] p-4 shadow-xl"
@@ -275,72 +259,6 @@ export function Home() {
           </div>
         </div>
       </section>
-
-      {/* Featured Sessions */}
-      {featuredSessions.length > 0 && (
-        <section className="section bg-[var(--color-bg-muted)]" aria-labelledby="featured-sessions-heading">
-          <div className="container-page">
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-12"
-            >
-              <div>
-                <h2 id="featured-sessions-heading" className="mb-2">Upcoming Sessions</h2>
-                <p className="text-lg text-[var(--color-text-muted)]">{featuredSessions.length} open games this week</p>
-              </div>
-              <Link to="/browse" className="btn-secondary">
-                View All Sessions
-                <ArrowRight size={16} weight="regular" />
-              </Link>
-            </motion.div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredSessions.map((session, index) => (
-                <motion.article
-                  key={session.id}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-50px" }}
-                  transition={{ duration: 0.5, delay: index * 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="card-hover p-5"
-                >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 rounded-full bg-[var(--color-lime-bg)] flex items-center justify-center flex-shrink-0">
-                      <CalendarPlus size={18} weight="bold" className="text-[var(--color-lime-hover)]" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-[var(--color-text)] truncate">{session.session_title}</h3>
-                      <p className="text-xs text-[var(--color-text-muted)] truncate">{session.venue?.venue_name || "TBD"}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--color-text-muted)] mb-4">
-                    <span className="flex items-center gap-1.5">
-                      <Clock size={14} weight="regular" />
-                      {formatDate(session.session_date)}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <MapPin size={14} weight="regular" />
-                      {session.venue?.city_or_area || "TBD"}
-                    </span>
-                    {session.venue && session.max_players && (
-                      <span className="flex items-center gap-1.5">
-                        <Users size={14} weight="regular" />
-                        {session.participants?.filter(p => p.status === "approved").length || 0}/{session.max_players}
-                      </span>
-                    )}
-                  </div>
-                  <Link to={`/sessions/${session.id}`} className="btn-secondary w-full justify-center text-sm py-2">
-                    View Details
-                  </Link>
-                </motion.article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Featured Venues */}
       {featuredVenues.length > 0 && (

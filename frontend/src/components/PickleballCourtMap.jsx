@@ -8,10 +8,25 @@ import { CourtSearchFilters, CourtList, CourtPagination } from "./CourtSearch";
 const DEFAULT_CENTER = [39.8283, -98.5795];
 const DEFAULT_ZOOM = 4;
 
-const courtIcon = (isSelected = false) => new L.Icon({
-  iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-${isSelected ? 'red' : 'green'}.png`,
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41],
+const courtIcon = (isSelected = false) => new L.DivIcon({
+  className: "",
+  html: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="38" viewBox="0 0 32 38">
+    <defs>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000" flood-opacity="0.25"/>
+      </filter>
+    </defs>
+    <g filter="url(#shadow)">
+      <path d="M16 2 C8.3 2 2 8.3 2 16 C2 22.5 8 28 16 36 C24 28 30 22.5 30 16 C30 8.3 23.7 2 16 2 Z" 
+            fill="${isSelected ? '#1e3a5f' : '#84cc16'}" 
+            stroke="${isSelected ? '#0d1b2e' : '#3f6212'}" 
+            stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="6" fill="none" stroke="white" stroke-width="1.5" opacity="0.7"/>
+      <line x1="16" y1="10" x2="16" y2="22" stroke="white" stroke-width="1.5" opacity="0.7"/>
+      <line x1="10" y1="16" x2="22" y2="16" stroke="white" stroke-width="1.5" opacity="0.7"/>
+    </g>
+  </svg>`,
+  iconSize: [32, 38], iconAnchor: [16, 38], popupAnchor: [0, -36],
 });
 
 function FitBounds({ courts, mapRef }) {
@@ -81,7 +96,7 @@ export function PickleballCourtMap({
                       {court.free_to_play ? 'Free' : 'Fee Required'}
                     </span>
                   </p>
-                  <button className="popup-btn" onClick={() => onCourtClick?.(court)}>View Details</button>
+                  <button className="popup-btn" onClick={() => onCourtClick?.(court)}>Check on Google Maps</button>
                 </div>
               </Popup>
             )}

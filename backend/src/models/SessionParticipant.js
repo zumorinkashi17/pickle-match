@@ -26,7 +26,7 @@ const SessionParticipant = sequelize.define(
       },
     },
     status: {
-      type: DataTypes.ENUM("pending", "approved", "rejected", "waitlisted"),
+      type: DataTypes.ENUM("pending", "approved", "rejected", "waitlisted", "cancelled"),
       allowNull: false,
       defaultValue: "pending",
     },

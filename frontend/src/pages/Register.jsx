@@ -1,131 +1,20 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../contexts/AuthContext";
 import { authService } from "../services/authService";
 import Swal from "sweetalert2";
 
-function PasswordRequirements({ password }) {
-  const requirements = useMemo(() => {
-    if (!password) return [
-      { label: 'At least 8 characters', met: false },
-      { label: 'One uppercase letter (A-Z)', met: false },
-      { label: 'One lowercase letter (a-z)', met: false },
-      { label: 'One number (0-9)', met: false },
-      { label: 'One special character (!@#$%^&*)', met: false },
-    ];
-
-    return [
-      { label: 'At least 8 characters', met: password.length >= 8 },
-      { label: 'One uppercase letter (A-Z)', met: /[A-Z]/.test(password) },
-      { label: 'One lowercase letter (a-z)', met: /[a-z]/.test(password) },
-      { label: 'One number (0-9)', met: /[0-9]/.test(password) },
-      { label: 'One special character (!@#$%^&*)', met: /[^A-Za-z0-9]/.test(password) },
-    ];
-  }, [password]);
-
-  if (!password) return null;
-
-  return (
-    <div style={{ marginTop: '0.75rem' }}>
-      <p style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 500, marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Password requirements</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
-        {requirements.map((req, index) => (
-          <div key={index} style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.75rem',
-            color: req.met ? '#84cc16' : '#94a3b8',
-            transition: 'all 0.2s ease',
-          }}>
-            <div style={{
-              width: '1rem',
-              height: '1rem',
-              borderRadius: '0.25rem',
-              border: `1.5px solid ${req.met ? '#84cc16' : '#cbd5e1'}`,
-              backgroundColor: req.met ? '#84cc16' : 'transparent',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              transition: 'all 0.2s ease',
-            }}>
-              {req.met && (
-                <svg width="0.75rem" height="0.75rem" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </div>
-            <span style={{ fontWeight: req.met ? 500 : 400 }}>{req.label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PasswordStrengthMeter({ password }) {
-  const strength = useMemo(() => {
-    if (!password) return 0;
-    let score = 0;
-    if (password.length >= 8) score += 25;
-    if (/[A-Z]/.test(password)) score += 25;
-    if (/[a-z]/.test(password)) score += 15;
-    if (/[0-9]/.test(password)) score += 20;
-    if (/[^A-Za-z0-9]/.test(password)) score += 15;
-    return Math.min(score, 100);
-  }, [password]);
-
-  if (!password) return null;
-
-  const getStrengthConfig = () => {
-    if (strength < 30) return { label: "Weak", color: "#ef4444", bgColor: "#ef4444" };
-    if (strength < 60) return { label: "Fair", color: "#f59e0b", bgColor: "#f59e0b" };
-    if (strength < 85) return { label: "Good", color: "#06b6d4", bgColor: "#06b6d4" };
-    return { label: "Strong", color: "#84cc16", bgColor: "#84cc16" };
-  };
-
-  const config = getStrengthConfig();
-
-  return (
-    <div style={{ marginTop: '0.5rem' }}>
-      <div style={{
-        display: 'flex',
-        gap: '0.25rem',
-        marginBottom: '0.25rem',
-        height: '6px',
-      }} role="progressbar" aria-valuenow={strength} aria-valuemin={0} aria-valuemax={100}>
-        <div style={{
-          flex: 1,
-          borderRadius: '3px 0 0 3px',
-          backgroundColor: strength > 0 ? config.bgColor : '#e2e8f0',
-          transition: 'all 0.3s ease',
-        }} />
-        <div style={{
-          flex: 1,
-          backgroundColor: strength > 30 ? config.bgColor : '#e2e8f0',
-          transition: 'all 0.3s ease',
-        }} />
-        <div style={{
-          flex: 1,
-          backgroundColor: strength > 60 ? config.bgColor : '#e2e8f0',
-          transition: 'all 0.3s ease',
-        }} />
-        <div style={{
-          flex: 1,
-          borderRadius: '0 3px 3px 0',
-          backgroundColor: strength > 85 ? config.bgColor : '#e2e8f0',
-          transition: 'all 0.3s ease',
-        }} />
-      </div>
-      <span style={{ fontSize: '0.7rem', color: config.color, fontWeight: 500 }}>Password strength: {config.label}</span>
-    </div>
-  );
-}
+const passwordRequirements = [
+  { label: "At least 8 characters", test: (p) => p && p.length >= 8 },
+  { label: "One uppercase letter", test: (p) => p && /[A-Z]/.test(p) },
+  { label: "One lowercase letter", test: (p) => p && /[a-z]/.test(p) },
+  { label: "One number", test: (p) => p && /\d/.test(p) },
+  { label: "One special character", test: (p) => p && /[^A-Za-z0-9]/.test(p) },
+];
 
 export function Register() {
-  const { register: registerUser } = useAuth();
+  const { register: registerUser, logout } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -155,7 +44,8 @@ export function Register() {
         setVerificationEmail(data.email);
         setShowVerification(true);
       } else {
-        navigate("/dashboard", { replace: true });
+        logout();
+        navigate("/login", { replace: true });
       }
     } catch (err) {
       setError(err.message || "Registration failed. Please try again.");
@@ -173,11 +63,12 @@ export function Register() {
     setVerificationLoading(true);
     try {
       await authService.verify(verificationEmail, verificationCode);
+      logout();
       setShowVerification(false);
       await Swal.fire({
         icon: "success",
         title: "Verified!",
-        text: "Email verified successfully.",
+        text: "Email verified successfully. Please log in.",
         timer: 3000,
         timerProgressBar: true,
         showConfirmButton: false,
@@ -187,7 +78,7 @@ export function Register() {
           popup: "swal-small",
         },
       });
-      navigate("/dashboard", { replace: true });
+      navigate("/login", { replace: true });
     } catch (err) {
       setVerificationError(err.message || "Invalid code. Please try again.");
     } finally {
@@ -639,9 +530,32 @@ const handleResendCode = async () => {
                   )}
                 </button>
               </div>
-              <PasswordStrengthMeter password={password} />
-              <PasswordRequirements password={password} />
               {errors.password && <p style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '0.375rem', marginBottom: 0 }}>{errors.password.message}</p>}
+
+              {/* Password Requirements */}
+              <div style={{ marginTop: '0.5rem', padding: '0.75rem', background: '#f8fafc', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
+                <p style={{ fontSize: '0.75rem', fontWeight: 600, color: '#334155', margin: '0 0 0.375rem 0' }}>Password must contain:</p>
+                <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.75rem' }}>
+                  {passwordRequirements.map((req, i) => (
+                    <li key={i} style={{ 
+                      color: req.test(password) ? '#166534' : '#94a3b8',
+                      listStyle: 'none',
+                      position: 'relative',
+                      paddingLeft: '1rem',
+                      marginBottom: '0.125rem'
+                    }}>
+                      <span style={{
+                        position: 'absolute',
+                        left: 0,
+                        color: req.test(password) ? '#166534' : '#94a3b8'
+                      }}>
+                        {req.test(password) ? '✓' : '○'}
+                      </span>
+                      {req.label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             {/* Confirm Password */}

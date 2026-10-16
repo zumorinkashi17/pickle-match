@@ -46,6 +46,17 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  if (err.name === "MulterError") {
+    const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    return res.status(statusCode).json({
+      success: false,
+      message:
+        err.code === "LIMIT_FILE_SIZE"
+          ? "Image is too large. Maximum size is 5MB."
+          : err.message,
+    });
+  }
+
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal server error";
 

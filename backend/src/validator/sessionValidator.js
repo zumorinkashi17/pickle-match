@@ -61,6 +61,21 @@ const createSessionValidation = [
     .optional()
     .isFloat({ min: 0 })
     .withMessage("Estimated cost must be a positive number"),
+  body("court_id")
+    .notEmpty()
+    .withMessage("Court is required")
+    .isUUID()
+    .withMessage("Invalid court ID"),
+  body("payment_qr_image")
+    .optional({ values: "falsy" })
+    .isString()
+    .withMessage("Invalid payment QR image")
+    .isLength({ max: 500 })
+    .withMessage("Payment QR image path is too long"),
+  body("organizer_playing")
+    .optional()
+    .isBoolean()
+    .withMessage("organizer_playing must be a boolean"),
 ];
 
 const updateSessionValidation = [
@@ -112,6 +127,16 @@ const updateSessionValidation = [
     .optional()
     .isFloat({ min: 0 })
     .withMessage("Estimated cost must be a positive number"),
+  body("court_id")
+    .optional()
+    .isUUID()
+    .withMessage("Invalid court ID"),
+  body("payment_qr_image")
+    .optional({ values: "falsy" })
+    .isString()
+    .withMessage("Invalid payment QR image")
+    .isLength({ max: 500 })
+    .withMessage("Payment QR image path is too long"),
 ];
 
 const sessionQueryValidation = [

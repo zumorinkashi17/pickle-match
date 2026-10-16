@@ -21,6 +21,10 @@ const Session = sequelize.define(
       type: DataTypes.STRING(255),
       allowNull: false,
     },
+    description: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
     session_date: {
       type: DataTypes.DATEONLY,
       allowNull: false,
@@ -33,6 +37,14 @@ const Session = sequelize.define(
       type: DataTypes.TIME,
       allowNull: false,
     },
+    playing_format: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
+    skill_level: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
     max_players: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -40,6 +52,26 @@ const Session = sequelize.define(
         min: 2,
         max: 50,
       },
+    },
+    estimated_cost_per_player: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+    },
+    court_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: "pickleball_courts",
+        key: "id",
+      },
+    },
+    payment_qr_image: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+    },
+    cancellation_reason: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     status: {
       type: DataTypes.ENUM("draft", "published", "full", "completed", "cancelled"),

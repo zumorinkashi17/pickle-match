@@ -8,4 +8,5 @@ export const sessionService = {
   cancel: (id, reason) => sessionApi.cancel(id, reason),
   complete: (id) => sessionApi.complete(id),
   getMySessions: (role) => sessionApi.getMySessions(role),
+  uploadPaymentQr: (file) => sessionApi.uploadPaymentQr(file),
 };

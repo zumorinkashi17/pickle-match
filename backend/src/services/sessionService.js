@@ -1,20 +1,36 @@
-const { Session, SessionParticipant, User, Notification } = require("../models");
+const { Session, SessionParticipant, User, Notification, PickleballCourt } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
 
+const courtInclude = { model: PickleballCourt, as: "court" };
+
+const mapVenue = (court) =>
+  court
+    ? {
+        id: court.id,
+        venue_name: court.name,
+        address: court.address,
+        city_or_area: court.city || court.address || "",
+      }
+    : null;
+
 const createSession = async (organizerId, sessionData) => {
+  const { organizer_playing = true, ...data } = sessionData;
+
   const session = await Session.create({
-    ...sessionData,
+    ...data,
     organizer_id: organizerId,
     status: "published",
   });
 
-  await SessionParticipant.create({
-    session_id: session.id,
-    user_id: organizerId,
-    status: "approved",
-    reviewed_by: organizerId,
-  });
+  if (organizer_playing) {
+    await SessionParticipant.create({
+      session_id: session.id,
+      user_id: organizerId,
+      status: "approved",
+      reviewed_by: organizerId,
+    });
+  }
 
   const sessionWithDetails = await getSessionById(session.id);
   return sessionWithDetails;
@@ -28,6 +44,7 @@ const getSessionById = async (sessionId, userId = null) => {
         as: "organizer",
         attributes: ["id", "display_name", "profile_image", "skill_level"],
       },
+      courtInclude,
       {
         model: SessionParticipant,
         as: "participants",
@@ -58,10 +75,12 @@ const getSessionById = async (sessionId, userId = null) => {
 
   return {
     ...session.toJSON(),
+    venue: mapVenue(session.court),
     confirmed_count: confirmedParticipants.length,
     open_slots: openSlots,
     user_participation: userParticipation
       ? {
+          id: userParticipation.id,
           status: userParticipation.status,
           requested_at: userParticipation.requested_at,
         }
@@ -98,6 +117,7 @@ const getSessions = async (filters = {}, userId = null) => {
       as: "organizer",
       attributes: ["id", "display_name", "profile_image", "skill_level"],
     },
+    courtInclude,
     {
       model: SessionParticipant,
       as: "participants",
@@ -133,10 +153,12 @@ const getSessions = async (filters = {}, userId = null) => {
 
     return {
       ...session.toJSON(),
+      venue: mapVenue(session.court),
       confirmed_count: confirmedParticipants.length,
       open_slots: openSlots,
       user_participation: userParticipation
         ? {
+            id: userParticipation.id,
             status: userParticipation.status,
             requested_at: userParticipation.requested_at,
           }
@@ -146,7 +168,9 @@ const getSessions = async (filters = {}, userId = null) => {
 
   let filteredSessions = sessionsWithDetails;
   if (has_open_slots === "true") {
-    filteredSessions = sessionsWithDetails.filter((s) => s.open_slots > 0);
+    filteredSessions = sessionsWithDetails.filter(
+      (s) => s.status === "published" && s.open_slots > 0
+    );
   }
 
   return {
@@ -198,6 +222,8 @@ const updateSession = async (sessionId, organizerId, updateData) => {
     "skill_level",
     "max_players",
     "estimated_cost_per_player",
+    "court_id",
+    "payment_qr_image",
   ];
 
   for (const key of allowedUpdates) {
@@ -304,6 +330,7 @@ const getUserSessions = async (userId, role = "all") => {
   const sessions = await Session.findAll({
     where,
     include: [
+      courtInclude,
       {
         model: SessionParticipant,
         as: "participants",
@@ -325,6 +352,7 @@ const getUserSessions = async (userId, role = "all") => {
     );
     return {
       ...session.toJSON(),
+      venue: mapVenue(session.court),
       confirmed_count: confirmedParticipants.length,
       open_slots: session.max_players - confirmedParticipants.length,
     };

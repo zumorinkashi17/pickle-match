@@ -42,6 +42,9 @@ Report.belongsTo(Session, { foreignKey: "session_id", as: "session" });
 User.hasMany(PickleballCourt, { foreignKey: "submitted_by", as: "submittedCourts" });
 PickleballCourt.belongsTo(User, { foreignKey: "submitted_by", as: "submitter" });
 
+Session.belongsTo(PickleballCourt, { foreignKey: "court_id", as: "court" });
+PickleballCourt.hasMany(Session, { foreignKey: "court_id", as: "sessions" });
+
 module.exports = {
   User,
   Session,

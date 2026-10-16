@@ -3,9 +3,12 @@ import { PublicLayout } from "./layouts/PublicLayout";
 import { UserLayout } from "./layouts/UserLayout";
 import { AdminLayout } from "./layouts/AdminLayout";
 import { ProtectedRoute, PublicRoute } from "./components/ProtectedRoute";
+import { AuthProvider } from "./contexts/AuthContext";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { ForgotPassword } from "./pages/ForgotPassword";
+import { ResetPassword } from "./pages/ResetPassword";
 import { BrowseSessions } from "./pages/BrowseSessions";
 import { SessionDetails } from "./pages/SessionDetails";
 import { Dashboard } from "./pages/Dashboard";
@@ -14,6 +17,7 @@ import { MySessions } from "./pages/MySessions";
 import { Notifications } from "./pages/Notifications";
 import { Profile } from "./pages/Profile";
 import { Venues } from "./pages/Venues";
+import { Onboarding } from "./pages/Onboarding";
 import { NotFound } from "./pages/NotFound";
 import { AdminDashboard } from "./features/admin/AdminDashboard";
 import { UserManagement } from "./features/admin/UserManagement";
@@ -24,7 +28,8 @@ import { ReportManagement } from "./features/admin/ReportManagement";
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
+      <AuthProvider>
+        <Routes>
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route
@@ -43,10 +48,35 @@ function App() {
               </PublicRoute>
             }
           />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicRoute>
+                <ForgotPassword />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicRoute>
+                <ResetPassword />
+              </PublicRoute>
+            }
+          />
           <Route path="/browse" element={<BrowseSessions />} />
           <Route path="/venues" element={<Venues />} />
           <Route path="/sessions/:id" element={<SessionDetails />} />
         </Route>
+
+        <Route
+          path="/onboarding"
+          element={
+            <ProtectedRoute>
+              <Onboarding />
+            </ProtectedRoute>
+          }
+        />
 
         <Route element={<UserLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
@@ -66,7 +96,8 @@ function App() {
         </Route>
 
         <Route path="*" element={<NotFound />} />
-      </Routes>
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

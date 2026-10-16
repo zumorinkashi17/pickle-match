@@ -5,7 +5,7 @@ const PLAYING_FORMATS = [{ value: "singles", label: "Singles" }, { value: "doubl
 const SKILL_LEVELS = [{ value: "beginner", label: "Beginner" }, { value: "intermediate", label: "Intermediate" }, { value: "advanced", label: "Advanced" }, { value: "expert", label: "Expert" }];
 
 const DEFAULT_FILTERS = {
-  search: "", skill_level: "", playing_format: "",
+  skill_level: "", playing_format: "",
   date_from: "", date_to: "", has_open_slots: false,
 };
 
@@ -14,7 +14,7 @@ function Select({ label, id, value, onChange, options, className = "", isActive 
     <div className={`filter-select-wrapper ${className}`}>
       <label htmlFor={id} className="filter-label">{label}</label>
       <div className={`select-wrapper ${isActive ? 'active' : ''}`}>
-        <select id={id} className="filter-select" value={value} onChange={(e) => onChange(e.target.value)}>
+        <select id={id} className="filter-select" value={value} onChange={(e) => onChange(id, e.target.value)}>
           <option value="">All {label}s</option>
           {options.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
         </select>
@@ -28,7 +28,7 @@ function Input({ label, id, type = "text", value, onChange, placeholder, min, cl
   return (
     <div className={`filter-input-wrapper ${className}`}>
       <label htmlFor={id} className="filter-label">{label}</label>
-      <input type={type} id={id} className={`filter-input ${isActive ? 'active' : ''}`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} min={min} />
+      <input type={type} id={id} className={`filter-input ${isActive ? 'active' : ''}`} value={value} onChange={(e) => onChange(id, e.target.value)} placeholder={placeholder} min={min} />
     </div>
   );
 }
@@ -44,9 +44,8 @@ function FilterChip({ label, onRemove }) {
   );
 }
 
-export function SearchFilters({ onSearch, initialFilters = {}, totalSessions = 0, loading = false }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [expanded, setExpanded] = useState(false);
+export function SearchFilters({ onSearch, initialFilters = {} }) {
+  const [, setSearchParams] = useSearchParams();
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const debounceRef = useRef(null);
 
@@ -89,7 +88,6 @@ export function SearchFilters({ onSearch, initialFilters = {}, totalSessions = 0
     .filter(([k, v]) => v !== DEFAULT_FILTERS[k])
     .map(([k, v]) => {
       const labels = {
-        search: v,
         skill_level: SKILL_LEVELS.find(s => s.value === v)?.label || v,
         playing_format: PLAYING_FORMATS.find(s => s.value === v)?.label || v,
         date_from: `From ${v}`,
@@ -130,8 +128,6 @@ export function SearchFilters({ onSearch, initialFilters = {}, totalSessions = 0
 
           <div className="drawer-body">
             <div className="filter-grid">
-              <Input label="Search" id="search" placeholder="Search sessions..." value={filters.search} onChange={handleChange} className="full-width" isActive={!!filters.search} />
-
               <Select label="Skill Level" id="skill_level" value={filters.skill_level} onChange={handleChange} options={SKILL_LEVELS} isActive={!!filters.skill_level} />
               <Select label="Format" id="playing_format" value={filters.playing_format} onChange={handleChange} options={PLAYING_FORMATS} isActive={!!filters.playing_format} />
 
@@ -169,7 +165,6 @@ export function SearchFilters({ onSearch, initialFilters = {}, totalSessions = 0
     <div className="filter-bar" role="search" aria-label="Session filters">
       <div className="filter-bar-inner">
         <div className="filter-row-primary">
-          <Input label="Search" id="search" placeholder="Search sessions..." value={filters.search} onChange={handleChange} className="search-field" isActive={!!filters.search} />
           <Select label="Level" id="skill_level" value={filters.skill_level} onChange={handleChange} options={SKILL_LEVELS} isActive={!!filters.skill_level} />
           <Select label="Format" id="playing_format" value={filters.playing_format} onChange={handleChange} options={PLAYING_FORMATS} isActive={!!filters.playing_format} />
         </div>

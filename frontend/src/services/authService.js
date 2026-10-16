@@ -1,6 +1,5 @@
-import { authApi } from "./api";
+import { authApi, TOKEN_KEY } from "./api";
 
-const TOKEN_KEY = "picklematch_token";
 const USER_KEY = "picklematch_user";
 
 export const authService = {
@@ -71,6 +70,11 @@ export const authService = {
   updateProfile: async (data) => {
     const response = await authApi.updateProfile(data);
     authService.setUser(response.data);
+    return response.data;
+  },
+
+  uploadAvatar: async (file) => {
+    const response = await authApi.uploadAvatar(file);
     return response.data;
   },
 

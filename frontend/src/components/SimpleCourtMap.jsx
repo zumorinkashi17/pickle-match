@@ -9,14 +9,23 @@ const DEFAULT_ZOOM = 4;
 
 const courtIcon = (isSelected = false) => new L.DivIcon({
   className: "",
-  html: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="32" viewBox="0 0 28 32">
-    <ellipse cx="14" cy="12" rx="12" ry="12" fill="${isSelected ? '#ef4444' : '#84cc16'}" stroke="${isSelected ? '#b91c1c' : '#3f6212'}" stroke-width="1.5"/>
-    <ellipse cx="14" cy="12" rx="7" ry="7" fill="none" stroke="white" stroke-width="1" opacity="0.4"/>
-    <line x1="14" y1="0.5" x2="14" y2="23.5" stroke="white" stroke-width="1" opacity="0.4"/>
-    <line x1="2" y1="12" x2="26" y2="12" stroke="white" stroke-width="1" opacity="0.4"/>
-    <rect x="12" y="23" width="4" height="9" rx="2" fill="${isSelected ? '#b91c1c' : '#3f6212'}"/>
+  html: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="38" viewBox="0 0 32 38">
+    <defs>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000" flood-opacity="0.25"/>
+      </filter>
+    </defs>
+    <g filter="url(#shadow)">
+      <path d="M16 2 C8.3 2 2 8.3 2 16 C2 22.5 8 28 16 36 C24 28 30 22.5 30 16 C30 8.3 23.7 2 16 2 Z" 
+            fill="${isSelected ? '#1e3a5f' : '#84cc16'}" 
+            stroke="${isSelected ? '#0d1b2e' : '#3f6212'}" 
+            stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="6" fill="none" stroke="white" stroke-width="1.5" opacity="0.7"/>
+      <line x1="16" y1="10" x2="16" y2="22" stroke="white" stroke-width="1.5" opacity="0.7"/>
+      <line x1="10" y1="16" x2="22" y2="16" stroke="white" stroke-width="1.5" opacity="0.7"/>
+    </g>
   </svg>`,
-  iconSize: [28, 32], iconAnchor: [14, 32], popupAnchor: [0, -34],
+  iconSize: [32, 38], iconAnchor: [16, 38], popupAnchor: [0, -36],
 });
 
 const userIcon = new L.DivIcon({
@@ -114,7 +123,7 @@ export function CourtMapWrapper({ initialLat, initialLng, onCourtSelect, userLoc
                     {court.lighting && <span> · Lights</span>}
                     {court.indoor && <span> · Indoor</span>}
                   </p>
-                  <button className="popup-btn" onClick={() => window.open(`https://www.google.com/maps/search/${encodeURIComponent(court.name)}/@${parseFloat(court.latitude)},${parseFloat(court.longitude)},17z`, "_blank")}>View Details</button>
+                  <button className="popup-btn" onClick={() => window.open(`https://www.google.com/maps/search/${encodeURIComponent(court.name)}/@${parseFloat(court.latitude)},${parseFloat(court.longitude)},17z`, "_blank")}>Check on Google Maps</button>
                 </div>
               </Popup>
             </Marker>

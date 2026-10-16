@@ -1,26 +1,54 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { format } from "date-fns";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../contexts/AuthContext";
 import { joinRequestService } from "../services/joinRequestService";
 import { sessionService } from "../services/sessionService";
-import { LoadingSpinner } from "../components/LoadingSpinner";
+import { PageSkeleton } from "../components/Skeleton";
 import { SessionCard } from "../components/SessionCard";
 
-const STATUS_LABELS = {
-  published: "Open",
-  full: "Full",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  draft: "Draft",
-};
+function EmptyState({ icon, title, text, actions = [] }) {
+  return (
+    <div className="browse-empty">
+      <div className="browse-empty__icon" aria-hidden="true">
+        <i className={`bi ${icon}`} aria-hidden="true"></i>
+      </div>
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {actions.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {actions.map((action) => (
+            <Link key={action.to} to={action.to} className={`btn ${action.variant || "btn-primary"}`}>
+              {action.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-const STATUS_COLORS = {
-  published: "success",
-  full: "warning",
-  completed: "secondary",
-  cancelled: "danger",
-  draft: "info",
+const EMPTY_STATES = {
+  organized: {
+    icon: "bi-calendar-x",
+    title: "No organized sessions",
+    text: "Create your first session to get started.",
+    actions: [
+      { label: "Browse Sessions", to: "/browse", variant: "btn-secondary" },
+      { label: "Create Session", to: "/create-session", variant: "btn-primary" },
+    ],
+  },
+  joined: {
+    icon: "bi-calendar-x",
+    title: "No joined sessions",
+    text: "Browse available sessions to join.",
+    actions: [{ label: "Browse Sessions", to: "/browse", variant: "btn-primary" }],
+  },
+  past: {
+    icon: "bi-calendar-check",
+    title: "No past sessions",
+    text: "Your completed sessions will appear here.",
+    actions: [],
+  },
 };
 
 export function MySessions() {
@@ -53,12 +81,14 @@ export function MySessions() {
   }, [user?.id]);
 
   if (loading) {
-    return (
-      <div className="d-flex align-items-center justify-content-center py-5">
-        <LoadingSpinner size="large" />
-      </div>
-    );
+    return <PageSkeleton />;
   }
+
+  const tabs = [
+    { key: "organized", label: "Organized", count: organizedSessions.length },
+    { key: "joined", label: "Joined (Upcoming)", count: joinedSessions.length },
+    { key: "past", label: "Past Sessions", count: pastSessions.length },
+  ];
 
   const getSessionsForTab = () => {
     switch (activeTab) {
@@ -74,112 +104,78 @@ export function MySessions() {
   };
 
   const sessions = getSessionsForTab();
+  const emptyState = EMPTY_STATES[activeTab];
 
   return (
     <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 className="h3 fw-bold mb-0">My Sessions</h1>
+      <header className="mb-6">
+        <h1 className="font-display text-2xl font-bold text-[var(--color-text)] sm:text-3xl">
+          My Sessions
+        </h1>
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          Manage the sessions you organize and join.
+        </p>
+      </header>
+
+      <div
+        role="tablist"
+        className="mb-5 inline-flex w-full gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-1 sm:w-auto"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-[var(--radius-sm)] px-4 py-2 text-sm font-medium transition-colors ${
+                isActive
+                  ? "bg-[var(--color-bg-elevated)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
+                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              <span className="truncate">{tab.label}</span>
+              {tab.count > 0 && (
+                <span
+                  className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-[var(--radius-full)] px-1.5 text-xs font-semibold ${
+                    isActive
+                      ? "bg-[var(--color-lime-bg)] text-[var(--color-lime-hover)]"
+                      : "bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <ul className="nav nav-tabs mb-4" role="tablist">
-        <li className="nav-item" role="presentation">
-          <button
-            className={`nav-link ${activeTab === "organized" ? "active" : ""}`}
-            onClick={() => setActiveTab("organized")}
-            role="tab"
-          >
-            Organized {organizedSessions.length > 0 && <span className="badge bg-primary ms-1">{organizedSessions.length}</span>}
-          </button>
-        </li>
-        <li className="nav-item" role="presentation">
-          <button
-            className={`nav-link ${activeTab === "joined" ? "active" : ""}`}
-            onClick={() => setActiveTab("joined")}
-            role="tab"
-          >
-            Joined (Upcoming) {joinedSessions.length > 0 && <span className="badge bg-success ms-1">{joinedSessions.length}</span>}
-          </button>
-        </li>
-        <li className="nav-item" role="presentation">
-          <button
-            className={`nav-link ${activeTab === "past" ? "active" : ""}`}
-            onClick={() => setActiveTab("past")}
-            role="tab"
-          >
-            Past Sessions {pastSessions.length > 0 && <span className="badge bg-secondary ms-1">{pastSessions.length}</span>}
-          </button>
-        </li>
-      </ul>
-
       {sessions.length === 0 ? (
-        <div className="text-center py-5">
-          <i className="bi bi-calendar-x text-muted" style={{ fontSize: "4rem" }}></i>
-          <h4 className="mt-3 text-muted">
-            {activeTab === "organized" ? "No organized sessions" :
-             activeTab === "joined" ? "No joined sessions" :
-             "No past sessions"}
-          </h4>
-          <p className="text-muted">
-            {activeTab === "organized" ? "Create your first session to get started" :
-             activeTab === "joined" ? "Browse available sessions to join" :
-             "Your completed sessions will appear here"}
-          </p>
-          {activeTab !== "past" && <Link to="/browse" className="btn btn-primary mt-3">Browse Sessions</Link>}
-          {activeTab === "organized" && <Link to="/create-session" className="btn btn-primary mt-3 ms-2">Create Session</Link>}
-        </div>
+        <EmptyState {...emptyState} />
       ) : (
-        <div className="row g-4">
-          {sessions.map((session) => (
-            <div key={session.id} className="col-md-6 col-lg-4">
-              <div className="card h-100 shadow-sm border-0 session-card">
-                <div className="card-body d-flex flex-column">
-                  <div className="d-flex justify-content-between align-items-start mb-2">
-                    <h5 className="card-title mb-0">{session.session_title}</h5>
-                    <span className={`badge bg-${STATUS_COLORS[session.status] || "secondary"}`}>
-                      {STATUS_LABELS[session.status] || session.status}
-                    </span>
-                  </div>
-
-                  <div className="text-muted small mb-3">
-                    <div className="d-flex align-items-center gap-1 mb-1">
-                      <i className="bi bi-calendar-event"></i>
-                      <span>{format(new Date(session.session_date), "EEEE, MMM d, yyyy")}</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-1 mb-1">
-                      <i className="bi bi-clock"></i>
-                      <span>{session.start_time} - {session.end_time}</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-1">
-                      <i className="bi bi-geo-alt"></i>
-                      <span>{session.venue?.venue_name}, {session.venue?.city_or_area}</span>
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <div className="d-flex justify-content-between align-items-center">
-                      <span className="text-muted small">
-                        {session.confirmed_count || 0} / {session.max_players} players
-                      </span>
-                      {session.status === "published" && session.open_slots > 0 && (
-                        <span className="badge bg-success">{session.open_slots} slots left</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="d-flex gap-2 mt-auto">
-                    <Link to={`/sessions/${session.id}`} className="btn btn-primary flex-grow-1">
-                      View Details
-                    </Link>
-                    {activeTab === "organized" && (session.status === "published" || session.status === "full") && (
-                      <Link to={`/edit-session/${session.id}`} className="btn btn-outline-secondary">
-                        <i className="bi bi-pencil"></i>
-                      </Link>
-                    )}
-                  </div>
-                </div>
+        <div className="sessions-grid" role="list">
+          {sessions.map((session) => {
+            const canEdit =
+              activeTab === "organized" &&
+              (session.status === "published" || session.status === "full");
+            return (
+              <div key={session.id} className="grid-item" role="listitem">
+                <SessionCard session={session} showOrganizer={activeTab === "joined"} />
+                {canEdit && (
+                  <Link
+                    to={`/edit-session/${session.id}`}
+                    className="btn btn-secondary mt-3 w-full justify-center"
+                  >
+                    <i className="bi bi-pencil" aria-hidden="true"></i>
+                    Edit Session
+                  </Link>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

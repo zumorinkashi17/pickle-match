@@ -3,10 +3,13 @@ const {
   loginUser,
   getUserProfile,
   updateUserProfile,
+  updateUserAvatar,
   changePassword,
   getPublicProfile,
   verifyEmail,
   resendVerificationCode,
+  requestPasswordReset,
+  resetPassword,
 } = require("../services/authService");
 
 const register = async (req, res, next) => {
@@ -101,12 +104,57 @@ const updatePassword = async (req, res, next) => {
   }
 };
 
+const uploadAvatar = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "No image file provided",
+      });
+    }
+    const user = await updateUserAvatar(req.user.id, `/uploads/${req.file.filename}`);
+    res.json({
+      success: true,
+      message: "Profile image updated",
+      data: { profile_image: user.profile_image },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getUser = async (req, res, next) => {
   try {
     const user = await getPublicProfile(req.params.id);
     res.json({
       success: true,
       data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    const result = await requestPasswordReset(email);
+    res.json({
+      success: true,
+      message: result.message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resetPasswordHandler = async (req, res, next) => {
+  try {
+    const { token, password } = req.body;
+    const result = await resetPassword(token, password);
+    res.json({
+      success: true,
+      message: result.message,
     });
   } catch (error) {
     next(error);
@@ -121,5 +169,8 @@ module.exports = {
   getMe,
   updateProfile,
   updatePassword,
+  uploadAvatar,
   getUser,
+  forgotPassword,
+  resetPassword: resetPasswordHandler,
 };

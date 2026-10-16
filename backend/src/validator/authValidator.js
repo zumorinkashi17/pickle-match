@@ -105,6 +105,33 @@ const resendCodeValidation = [
     .normalizeEmail(),
 ];
 
+const forgotPasswordValidation = [
+  body("email")
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Please provide a valid email")
+    .normalizeEmail(),
+];
+
+const resetPasswordValidation = [
+  body("token")
+    .notEmpty()
+    .withMessage("Reset token is required")
+    .isUUID()
+    .withMessage("Invalid reset token"),
+  body("password")
+    .notEmpty()
+    .withMessage("Password is required")
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters")
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/)
+    .withMessage(
+      "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character"
+    ),
+];
+
 module.exports = {
   registerValidation,
   loginValidation,
@@ -112,4 +139,6 @@ module.exports = {
   changePasswordValidation,
   verifyEmailValidation,
   resendCodeValidation,
+  forgotPasswordValidation,
+  resetPasswordValidation,
 };

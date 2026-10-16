@@ -101,6 +101,24 @@ const getMySessions = async (req, res, next) => {
   }
 };
 
+const uploadPaymentQr = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "No image file provided",
+      });
+    }
+    res.status(201).json({
+      success: true,
+      message: "Payment QR uploaded",
+      data: { url: `/uploads/${req.file.filename}` },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   create,
   getById,
@@ -109,4 +127,5 @@ module.exports = {
   cancel,
   complete,
   getMySessions,
+  uploadPaymentQr,
 };

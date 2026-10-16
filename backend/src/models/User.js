@@ -52,8 +52,28 @@ const User = sequelize.define(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    reset_password_token: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    reset_password_expires: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
     profile_image: {
       type: DataTypes.STRING(500),
+      allowNull: true,
+    },
+    general_location: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
+    bio: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    preferred_playing_times: {
+      type: DataTypes.ARRAY(DataTypes.STRING),
       allowNull: true,
     },
   },
