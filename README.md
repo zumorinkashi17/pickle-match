@@ -99,7 +99,7 @@ FRONTEND_URL=http://localhost:5173
 
 ## API Documentation
 
-Once the backend is running, visit `http://localhost:3000/api-docs` for Swagger API documentation.
+Once the backend is running, visit `http://localhost:5000/api-docs` for Swagger API documentation.
 
 ## License
 
