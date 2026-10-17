@@ -530,16 +530,44 @@ const courts = [
   }
 ];
 
+async function removeDuplicates() {
+  const [duplicates] = await sequelize.query(`
+    SELECT id FROM (
+      SELECT id,
+        row_number() OVER (
+          PARTITION BY lower(trim(name)), lower(trim(address))
+          ORDER BY created_at, id
+        ) AS rn
+      FROM pickleball_courts
+    ) t
+    WHERE rn > 1
+  `);
+
+  if (duplicates.length) {
+    await PickleballCourt.destroy({ where: { id: duplicates.map((row) => row.id) } });
+  }
+  return duplicates.length;
+}
+
 async function seed() {
   try {
     await sequelize.sync();
 
-    for (const court of courts) {
-      await PickleballCourt.create(court);
-      console.log(`Created: ${court.name}`);
+    const removed = await removeDuplicates();
+    if (removed) {
+      console.log(`Removed ${removed} duplicate court(s).`);
     }
 
-    console.log(`Seeding complete! Total courts: ${courts.length}`);
+    let created = 0;
+    for (const court of courts) {
+      const [, wasCreated] = await PickleballCourt.findOrCreate({
+        where: { name: court.name, address: court.address },
+        defaults: court,
+      });
+      if (wasCreated) created++;
+    }
+
+    console.log(`Seeding complete! Created: ${created}, Skipped (already existed): ${courts.length - created}`);
     process.exit(0);
   } catch (err) {
     console.error('Error:', err);

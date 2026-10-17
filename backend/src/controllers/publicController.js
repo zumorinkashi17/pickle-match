@@ -1,5 +1,7 @@
-const { User, Session, SessionParticipant } = require("../models");
+const { User, Session, SessionParticipant, PickleballCourt } = require("../models");
 const { Op } = require("sequelize");
+
+const FEATURED_COURT_LIMIT = 8;
 
 const getPublicStats = async (req, res, next) => {
   try {
@@ -8,6 +10,8 @@ const getPublicStats = async (req, res, next) => {
       totalSessions,
       upcomingSessions,
       completedSessions,
+      totalCourts,
+      activeCourts,
     ] = await Promise.all([
       User.count({ where: { is_active: true, role: "player" } }),
       Session.count(),
@@ -18,6 +22,8 @@ const getPublicStats = async (req, res, next) => {
         },
       }),
       Session.count({ where: { status: "completed" } }),
+      PickleballCourt.count(),
+      PickleballCourt.count({ where: { status: "active" } }),
     ]);
 
     const sessionsThisWeek = await Session.count({
@@ -45,6 +51,13 @@ const getPublicStats = async (req, res, next) => {
       ],
     });
 
+    const featuredCourts = await PickleballCourt.findAll({
+      where: { status: "active" },
+      limit: FEATURED_COURT_LIMIT,
+      order: [["created_at", "DESC"]],
+      attributes: ["id", "name", "address", "city", "state", "latitude", "longitude", "surface_type", "indoor", "lighting"],
+    });
+
     res.json({
       success: true,
       data: {
@@ -54,8 +67,11 @@ const getPublicStats = async (req, res, next) => {
           upcoming_sessions: upcomingSessions,
           completed_sessions: completedSessions,
           sessions_this_week: sessionsThisWeek,
+          total_venues: totalCourts,
+          active_venues: activeCourts,
         },
         featured_sessions: recentSessions,
+        featured_courts: featuredCourts,
       },
     });
   } catch (error) {

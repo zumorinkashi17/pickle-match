@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { motion } from "motion/react";
 import { publicService } from "../services/publicService";
-import { ArrowRight, Users, CalendarPlus, Bell, Shield, Sparkle, Lightning, MapPin } from "@phosphor-icons/react";
+import { ArrowRight, Users, CalendarPlus, Bell, Shield, Sparkle, Lightning } from "@phosphor-icons/react";
 
 const features = [
   {
@@ -42,14 +42,12 @@ function formatNumber(num) {
 export function Home() {
   const { isAuthenticated } = useAuth();
   const [stats, setStats] = useState(null);
-  const [featuredVenues, setFeaturedVenues] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const response = await publicService.getStats();
         setStats(response.data.overview);
-        setFeaturedVenues(response.data.featured_venues || []);
       } catch (err) {
         console.error("Failed to fetch landing page data:", err);
       }
@@ -259,62 +257,6 @@ export function Home() {
           </div>
         </div>
       </section>
-
-      {/* Featured Venues */}
-      {featuredVenues.length > 0 && (
-        <section className="section" aria-labelledby="featured-venues-heading">
-          <div className="container-page">
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-12"
-            >
-              <div>
-                <h2 id="featured-venues-heading" className="mb-2">Popular Courts</h2>
-                <p className="text-lg text-[var(--color-text-muted)]">{featuredVenues.length} verified venues near you</p>
-              </div>
-              <Link to="/venues" className="btn-secondary">
-                View All Courts
-                <ArrowRight size={16} weight="regular" />
-              </Link>
-            </motion.div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredVenues.map((venue, index) => (
-                <motion.article
-                  key={venue.id}
-                  initial={{ opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-50px" }}
-                  transition={{ duration: 0.5, delay: index * 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="card-hover overflow-hidden"
-                >
-                  <div className="aspect-[4/3] relative overflow-hidden bg-[var(--color-bg-muted)]">
-                    <img
-                      src={`https://picsum.photos/seed/pickleball-venue-${venue.id}/400/300`}
-                      alt={venue.venue_name}
-                      className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="p-5">
-                    <h3 className="font-semibold text-[var(--color-text)] mb-1 truncate">{venue.venue_name}</h3>
-                    <p className="text-sm text-[var(--color-text-muted)] mb-3 flex items-center gap-1.5">
-                      <MapPin size={14} weight="regular" />
-                      {venue.city_or_area}
-                    </p>
-                    <Link to="/venues" className="btn-secondary w-full justify-center text-sm py-2">
-                      View Court
-                    </Link>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* How It Works */}
       <section className="section bg-[var(--color-bg-muted)]" aria-labelledby="how-heading">

@@ -1,4 +1,4 @@
-import { adminApi } from "./api";
+import { adminApi, reportApi } from "./api";
 
 export const adminService = {
   getDashboard: () => adminApi.getDashboard(),
@@ -9,4 +9,5 @@ export const adminService = {
   listSessions: (params = {}) => adminApi.listSessions(params),
   listReports: (params = {}) => adminApi.listReports(params),
   getParticipationReport: (params = {}) => adminApi.getParticipationReport(params),
+  updateReport: (id, data) => reportApi.updateReport(id, data),
 };

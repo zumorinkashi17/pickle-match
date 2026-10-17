@@ -8,6 +8,7 @@ const {
   getReports,
   getParticipationReport,
 } = require("../services/adminService");
+const { AppError } = require("../middleware/errorMiddleware");
 
 const getDashboard = async (req, res, next) => {
   try {
@@ -61,6 +62,10 @@ const updateRole = async (req, res, next) => {
 
 const updateStatus = async (req, res, next) => {
   try {
+    if (req.params.id === req.user.id && req.body.is_active === false) {
+      throw new AppError("You cannot deactivate your own account", 400);
+    }
+
     const user = await updateUserStatus(req.params.id, req.body.is_active);
     res.json({
       success: true,

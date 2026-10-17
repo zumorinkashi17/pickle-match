@@ -25,6 +25,14 @@ const Notification = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    related_session_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+      references: {
+        model: "sessions",
+        key: "id",
+      },
+    },
     is_read: {
       type: DataTypes.BOOLEAN,
       allowNull: false,

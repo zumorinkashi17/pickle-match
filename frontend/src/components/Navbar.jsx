@@ -69,7 +69,7 @@ export function Navbar() {
     if (!isAuthenticated) return;
     setLoadingNotifications(true);
     try {
-      const response = await notificationService.list({ page: 1, limit: 6 });
+      const response = await notificationService.list({ page: 1, limit: 3 });
       setRecentNotifications(response.data);
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
@@ -116,7 +116,10 @@ export function Navbar() {
     { path: "/admin/reports", label: "Reports" },
   ];
 
-  const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + "/");
+  const isActive = (path) =>
+    path === "/admin"
+      ? location.pathname === "/admin"
+      : location.pathname === path || location.pathname.startsWith(path + "/");
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-[1050] bg-[var(--color-bg-elevated)]/90 backdrop-blur-md border-b border-[var(--color-border)]">
@@ -128,7 +131,7 @@ export function Navbar() {
           </Link>
 
           <div className="hidden lg:flex items-center gap-6">
-            {navLinks.map((link) => (
+            {user?.role !== "admin" && navLinks.map((link) => (
               <Link
                 key={link.path}
                 to={link.path}
@@ -142,7 +145,7 @@ export function Navbar() {
               </Link>
             ))}
 
-            {isAuthenticated && userLinks.map((link) => (
+            {isAuthenticated && user?.role !== "admin" && userLinks.map((link) => (
               <Link
                 key={link.path}
                 to={link.path}
@@ -190,7 +193,7 @@ export function Navbar() {
                   </button>
 
                   {notificationsOpen && (
-                    <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-[var(--radius-lg)] shadow-xl z-50 overflow-hidden animate-scale-in">
+                    <div className="fixed inset-x-4 top-[4.5rem] z-[1050] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-xl animate-scale-in sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
                       <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--color-border)]">
                         <h3 className="text-sm font-semibold text-[var(--color-text)]">Notifications</h3>
                         {notificationCount > 0 && (
@@ -291,10 +294,12 @@ export function Navbar() {
                         <User size={16} weight="regular" />
                         Profile
                       </Link>
-                      <Link to="/my-sessions" className="flex items-center gap-2 px-4 py-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-muted)]" onClick={() => setProfileOpen(false)}>
-                        <CalendarBlank size={16} weight="regular" />
-                        My Sessions
-                      </Link>
+                      {user?.role !== "admin" && (
+                        <Link to="/my-sessions" className="flex items-center gap-2 px-4 py-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-muted)]" onClick={() => setProfileOpen(false)}>
+                          <CalendarBlank size={16} weight="regular" />
+                          My Sessions
+                        </Link>
+                      )}
                       <hr className="my-2 border-[var(--color-border)]" />
                       <button onClick={handleLogout} className="flex items-center gap-2 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 hover:text-red-700" type="button">
                         <SignOut size={16} weight="regular" />
@@ -325,7 +330,7 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div className="lg:hidden py-4 border-t border-[var(--color-border)] animate-slide-up">
             <div className="flex flex-col gap-2">
-              {navLinks.map((link) => (
+              {user?.role !== "admin" && navLinks.map((link) => (
                 <Link
                   key={link.path}
                   to={link.path}
@@ -339,7 +344,7 @@ export function Navbar() {
                   {link.label}
                 </Link>
               ))}
-              {isAuthenticated && userLinks.map((link) => (
+              {isAuthenticated && user?.role !== "admin" && userLinks.map((link) => (
                 <Link
                   key={link.path}
                   to={link.path}

@@ -32,11 +32,29 @@ const getPublicProfile = async (userId) => {
     where: { organizer_id: userId },
   });
 
+  const recentReviews = await Review.findAll({
+    where: { reviewed_user_id: userId },
+    attributes: ["id", "rating", "comment", "created_at"],
+    include: [
+      {
+        model: User,
+        as: "reviewer",
+        attributes: ["id", "display_name", "profile_image"],
+      },
+    ],
+    order: [["created_at", "DESC"]],
+    limit: 20,
+  });
+
   return {
     ...user.toJSON(),
-    average_rating: reviewStats ? parseFloat(reviewStats.average_rating).toFixed(1) : null,
+    average_rating:
+      reviewStats && reviewStats.average_rating != null
+        ? parseFloat(reviewStats.average_rating).toFixed(1)
+        : null,
     total_reviews: reviewStats ? parseInt(reviewStats.total_reviews) : 0,
     organized_sessions_count: organizedSessionsCount,
+    recent_reviews: recentReviews,
   };
 };
 

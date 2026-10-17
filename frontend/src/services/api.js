@@ -35,7 +35,7 @@ async function apiRequest(path, options = {}) {
   return data;
 }
 
-async function apiUpload(path, formData) {
+export async function apiUpload(path, formData) {
   const token = localStorage.getItem(TOKEN_KEY);
   const headers = {};
 
@@ -106,6 +106,11 @@ export const joinRequestApi = {
   list: (sessionId) => apiRequest(`/sessions/${sessionId}/join-requests`),
   approve: (id) => apiRequest(`/join-requests/${id}/approve`, { method: "PATCH" }),
   reject: (id) => apiRequest(`/join-requests/${id}/reject`, { method: "PATCH" }),
+  uploadProof: (id, file) => {
+    const formData = new FormData();
+    formData.append("image", file);
+    return apiUpload(`/join-requests/${id}/proof`, formData);
+  },
   cancel: (id) => apiRequest(`/join-requests/${id}/cancel`, { method: "PATCH" }),
   getMyRequests: () => apiRequest("/my-requests"),
   getUpcoming: () => apiRequest("/my-sessions/upcoming"),
@@ -137,6 +142,8 @@ export const reviewApi = {
 
 export const reportApi = {
   create: (data) => apiRequest("/reports", { method: "POST", body: JSON.stringify(data) }),
+  updateReport: (id, data) =>
+    apiRequest(`/reports/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   getMyReports: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/reports/my-reports${query ? `?${query}` : ""}`);

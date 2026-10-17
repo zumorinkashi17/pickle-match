@@ -5,7 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { PageSkeleton, DashboardSkeleton } from "../components/Skeleton";
 
 export function UserLayout() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -18,6 +18,11 @@ export function UserLayout() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  const adminBlockedRoutes = ["/dashboard", "/create-session", "/edit-session", "/my-sessions"];
+  if (user?.role === "admin" && adminBlockedRoutes.some((path) => location.pathname.startsWith(path))) {
+    return <Navigate to="/admin" replace />;
   }
 
   return (

@@ -43,6 +43,10 @@ const SessionParticipant = sequelize.define(
         key: "id",
       },
     },
+    payment_proof_image: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+    },
   },
   {
     tableName: "session_participants",

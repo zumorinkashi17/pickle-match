@@ -1,6 +1,7 @@
 const { Report, User, Session, SessionParticipant } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
+const { notifyAdmins } = require("./notificationService");
 
 const createReport = async (reporterId, reportData) => {
   const reportedUser = await User.findByPk(reportData.reported_user_id);
@@ -18,12 +19,16 @@ const createReport = async (reporterId, reportData) => {
       throw new AppError("Session not found", 404);
     }
 
-    const reporterParticipation = await SessionParticipant.findOne({
-      where: { session_id: reportData.session_id, user_id: reporterId },
-    });
+    const isReportingOrganizer = session.organizer_id === reportData.reported_user_id;
 
-    if (!reporterParticipation) {
-      throw new AppError("You must be a participant in the session to report it", 403);
+    if (!isReportingOrganizer) {
+      const reporterParticipation = await SessionParticipant.findOne({
+        where: { session_id: reportData.session_id, user_id: reporterId },
+      });
+
+      if (!reporterParticipation) {
+        throw new AppError("You must be a participant in the session to report it", 403);
+      }
     }
   }
 
@@ -48,6 +53,20 @@ const createReport = async (reporterId, reportData) => {
     description: reportData.description,
     status: "pending",
   });
+
+  try {
+    const reporter = await User.findByPk(reporterId, {
+      attributes: ["id", "display_name"],
+    });
+
+    await notifyAdmins(
+      "User Reported",
+      `${reporter?.display_name || "A player"} reported ${reportedUser.display_name} - ${report.reason}`,
+      reportData.session_id || null
+    );
+  } catch (notificationError) {
+    console.error("Failed to notify admins of report:", notificationError);
+  }
 
   return report;
 };

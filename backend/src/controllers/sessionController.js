@@ -8,9 +8,13 @@ const {
   getUserSessions,
 } = require("../services/sessionService");
 const { notifySessionCreated, notifySessionUpdated } = require("../services/notificationService");
+const { AppError } = require("../middleware/errorMiddleware");
 
 const create = async (req, res, next) => {
   try {
+    if (req.user.role === "admin") {
+      throw new AppError("Admins cannot create or organize sessions", 403);
+    }
     const session = await createSession(req.user.id, req.body);
     await notifySessionCreated(session.id);
     res.status(201).json({

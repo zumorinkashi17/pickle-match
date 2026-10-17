@@ -131,10 +131,12 @@ const getUserReviews = async (userId, filters = {}) => {
     raw: true,
   });
 
+  const totalReviews = avgRating ? parseInt(avgRating.total_reviews) : 0;
+
   return {
     reviews: rows,
-    average_rating: avgRating ? parseFloat(avgRating.average_rating).toFixed(1) : null,
-    total_reviews: avgRating ? parseInt(avgRating.total_reviews) : 0,
+    average_rating: totalReviews > 0 ? parseFloat(avgRating.average_rating).toFixed(1) : null,
+    total_reviews: totalReviews,
     pagination: {
       total: count,
       page: parseInt(page),

@@ -13,6 +13,24 @@ const createBulkNotifications = async (notifications) => {
   return Notification.bulkCreate(notifications);
 };
 
+const notifyAdmins = async (title, message, relatedSessionId = null) => {
+  const admins = await User.findAll({
+    where: { role: "admin", is_active: true },
+    attributes: ["id"],
+  });
+
+  if (admins.length === 0) return;
+
+  const notifications = admins.map((admin) => ({
+    user_id: admin.id,
+    title,
+    message,
+    related_session_id: relatedSessionId,
+  }));
+
+  await createBulkNotifications(notifications);
+};
+
 const getUserNotifications = async (userId, filters = {}) => {
   const { page = 1, limit = 20, is_read } = filters;
   const offset = (page - 1) * limit;
@@ -244,6 +262,40 @@ const notifySessionUpdated = async (sessionId, changes) => {
   }
 };
 
+const notifySessionCompleted = async (sessionId) => {
+  const session = await Session.findByPk(sessionId, {
+    include: [
+      {
+        model: SessionParticipant,
+        as: "participants",
+        where: { status: "approved" },
+        required: false,
+      },
+    ],
+  });
+
+  if (!session) return;
+
+  const organizer = await User.findByPk(session.organizer_id, {
+    attributes: ["id", "display_name"],
+  });
+
+  const organizerName = organizer?.display_name || "the organizer";
+
+  const notifications = session.participants
+    .filter((participant) => participant.user_id !== session.organizer_id)
+    .map((participant) => ({
+      user_id: participant.user_id,
+      title: "Session Completed",
+      message: `"${session.session_title}" is complete. Rate ${organizerName} so other players know what to expect.`,
+      related_session_id: sessionId,
+    }));
+
+  if (notifications.length === 0) return;
+
+  await createBulkNotifications(notifications);
+};
+
 const notifyParticipantWithdrew = async (sessionId, participantId) => {
   const session = await Session.findByPk(sessionId, {
     include: [
@@ -275,9 +327,41 @@ const notifyParticipantWithdrew = async (sessionId, participantId) => {
   );
 };
 
+const notifyJoinRequestCancelled = async (sessionId, participantId) => {
+  const session = await Session.findByPk(sessionId, {
+    include: [
+      {
+        model: SessionParticipant,
+        as: "participants",
+        where: { user_id: participantId },
+        required: true,
+        include: [
+          {
+            model: User,
+            as: "user",
+            attributes: ["id", "display_name"],
+          },
+        ],
+      },
+    ],
+  });
+
+  if (!session || !session.participants.length) return;
+
+  const participant = session.participants[0].user;
+
+  await createNotification(
+    session.organizer_id,
+    "Join Request Cancelled",
+    `${participant.display_name} cancelled their request to join "${session.session_title}"`,
+    sessionId
+  );
+};
+
 module.exports = {
   createNotification,
   createBulkNotifications,
+  notifyAdmins,
   getUserNotifications,
   markAsRead,
   markAllAsRead,
@@ -288,5 +372,7 @@ module.exports = {
   notifyRequestRejected,
   notifySessionCancelled,
   notifySessionUpdated,
+  notifySessionCompleted,
   notifyParticipantWithdrew,
+  notifyJoinRequestCancelled,
 };

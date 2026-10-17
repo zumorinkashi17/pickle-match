@@ -9,7 +9,7 @@ export function AdminLayout() {
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center vh-100">
+      <div className="flex h-screen items-center justify-center">
         <LoadingSpinner size="large" />
       </div>
     );
@@ -20,10 +20,10 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="d-flex flex-column min-vh-100">
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-grow-1 pt-5">
-        <div className="container-fluid py-4">
+      <main className="flex-grow pt-16 lg:pt-20">
+        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <Outlet />
         </div>
       </main>

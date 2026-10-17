@@ -5,6 +5,7 @@ const fs = require("fs");
 const { User } = require("../models");
 const { AppError } = require("../middleware/errorMiddleware");
 const { sendVerificationEmail, sendPasswordResetEmail } = require("./emailService");
+const { notifyAdmins } = require("./notificationService");
 
 const hashPassword = async (password) => {
   return bcrypt.hash(password, 12);
@@ -55,6 +56,15 @@ const registerUser = async (userData) => {
   } catch (emailError) {
     console.error("Failed to send verification email:", emailError);
     // Don't fail registration if email fails
+  }
+
+  try {
+    await notifyAdmins(
+      "New User Registered",
+      `${displayName} (${user.email}) just signed up.`
+    );
+  } catch (notificationError) {
+    console.error("Failed to notify admins of new user:", notificationError);
   }
 
   return {

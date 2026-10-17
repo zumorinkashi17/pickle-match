@@ -54,7 +54,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/courts", pickleballCourtRoutes);
 app.use("/api", joinRequestRoutes);
 app.use("/api/notifications", notificationRoutes);
-app.use("/api/reviews", reviewRoutes);
+app.use("/api", reviewRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api", publicRoutes);

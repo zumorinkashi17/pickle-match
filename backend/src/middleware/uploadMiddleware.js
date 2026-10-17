@@ -45,4 +45,18 @@ const uploadPaymentQr = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 }).single("image");
 
-module.exports = { uploadAvatar, uploadPaymentQr, uploadDir };
+const paymentProofStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `payment-proof-${req.user.id}-${Date.now()}${ext}`);
+  },
+});
+
+const uploadPaymentProof = multer({
+  storage: paymentProofStorage,
+  fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("image");
+
+module.exports = { uploadAvatar, uploadPaymentQr, uploadPaymentProof, uploadDir };

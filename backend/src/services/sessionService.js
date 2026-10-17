@@ -1,4 +1,5 @@
 const { Session, SessionParticipant, User, Notification, PickleballCourt } = require("../models");
+const { notifySessionCompleted } = require("./notificationService");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
 
@@ -73,8 +74,17 @@ const getSessionById = async (sessionId, userId = null) => {
     userParticipation = session.participants.find((p) => p.user_id === userId);
   }
 
+  const sessionJson = session.toJSON();
+  const isOrganizer = userId && session.organizer_id === userId;
+
+  if (!isOrganizer) {
+    sessionJson.participants = (sessionJson.participants || []).map(
+      ({ payment_proof_image, ...participant }) => participant
+    );
+  }
+
   return {
-    ...session.toJSON(),
+    ...sessionJson,
     venue: mapVenue(session.court),
     confirmed_count: confirmedParticipants.length,
     open_slots: openSlots,
@@ -83,6 +93,7 @@ const getSessionById = async (sessionId, userId = null) => {
           id: userParticipation.id,
           status: userParticipation.status,
           requested_at: userParticipation.requested_at,
+          payment_proof_image: userParticipation.payment_proof_image,
         }
       : null,
   };
@@ -107,7 +118,11 @@ const getSessions = async (filters = {}, userId = null) => {
 
   if (skill_level) where.skill_level = skill_level;
   if (playing_format) where.playing_format = playing_format;
-  if (status) where.status = status;
+  if (status) {
+    where.status = status;
+  } else {
+    where.status = { [Op.ne]: "completed" };
+  }
   if (date_from) where.session_date = { ...where.session_date, [Op.gte]: date_from };
   if (date_to) where.session_date = { ...where.session_date, [Op.lte]: date_to };
 
@@ -161,6 +176,7 @@ const getSessions = async (filters = {}, userId = null) => {
             id: userParticipation.id,
             status: userParticipation.status,
             requested_at: userParticipation.requested_at,
+            payment_proof_image: userParticipation.payment_proof_image,
           }
         : null,
     };
@@ -310,6 +326,8 @@ const completeSession = async (sessionId, organizerId) => {
 
   session.status = "completed";
   await session.save();
+
+  await notifySessionCompleted(sessionId);
 
   return { message: "Session marked as completed" };
 };

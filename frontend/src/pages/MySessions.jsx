@@ -68,7 +68,15 @@ export function MySessions() {
           joinRequestService.getUpcoming(),
           joinRequestService.getPast(),
         ]);
-        setOrganizedSessions(organizedRes.data);
+        setOrganizedSessions(
+          organizedRes.data
+            .filter((s) => s.status !== "completed")
+            .sort((a, b) => {
+              const byDate = String(b.session_date).localeCompare(String(a.session_date));
+              if (byDate !== 0) return byDate;
+              return String(b.start_time || "").localeCompare(String(a.start_time || ""));
+            })
+        );
         setJoinedSessions(upcomingRes.data.filter((s) => s.organizer_id !== user.id));
         setPastSessions(pastRes.data);
       } catch (error) {

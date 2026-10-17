@@ -108,19 +108,13 @@ export function Dashboard() {
 
   return (
     <div>
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[var(--color-text)] sm:text-3xl">
-            Welcome back, {firstName}!
-          </h1>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Here&apos;s what&apos;s happening with your pickleball sessions.
-          </p>
-        </div>
-        <Link to="/create-session" className="btn btn-primary self-start">
-          <i className="bi bi-plus-lg" aria-hidden="true"></i>
-          Create Session
-        </Link>
+      <header className="mb-6">
+        <h1 className="font-display text-2xl font-bold text-[var(--color-text)] sm:text-3xl">
+          Welcome back, {firstName}!
+        </h1>
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          Here&apos;s what&apos;s happening with your pickleball sessions.
+        </p>
       </header>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -228,9 +222,12 @@ export function Dashboard() {
                 key={request.id}
                 className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="min-w-0">
+                <Link
+                  to={`/sessions/${request.session?.id}`}
+                  className="group min-w-0 flex-1"
+                >
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-semibold text-[var(--color-text)]">
+                    <h3 className="truncate font-semibold text-[var(--color-text)] transition-colors group-hover:text-[var(--color-lime-hover)]">
                       {request.session?.session_title}
                     </h3>
                     <span className="status-badge bg-amber-50 text-amber-600">Pending</span>
@@ -255,7 +252,7 @@ export function Dashboard() {
                     Organized by {request.session?.organizer?.display_name || "Unknown"} &middot; Requested{" "}
                     {formatDate(request.requested_at, "MMM d, yyyy")}
                   </p>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={() => handleCancelRequest(request.id)}

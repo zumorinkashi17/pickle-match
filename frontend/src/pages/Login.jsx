@@ -24,6 +24,10 @@ export function Login() {
     setLoading(true);
     try {
       const result = await login(formData.email, formData.password);
+      if (result.user?.role === "admin") {
+        navigate("/admin", { replace: true });
+        return;
+      }
       const isComplete = result.user?.display_name && result.user?.skill_level && result.user?.general_location;
       if (!isComplete) {
         navigate("/onboarding", { replace: true });

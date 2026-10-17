@@ -13,7 +13,18 @@ const createReportValidation = [
   body("reason")
     .notEmpty()
     .withMessage("Reason is required")
-    .isIn(["inappropriate_behavior", "fake_profile", "misleading_session", "spam", "harassment", "other"])
+    .isIn([
+      "inappropriate_behavior",
+      "fake_profile",
+      "misleading_session",
+      "spam",
+      "harassment",
+      "venue_mismatch",
+      "unsafe_conditions",
+      "organizer_no_show",
+      "payment_issue",
+      "other",
+    ])
     .withMessage("Invalid reason"),
   body("description")
     .optional()

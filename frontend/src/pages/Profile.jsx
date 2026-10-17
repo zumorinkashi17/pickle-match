@@ -2,6 +2,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useAuth } from "../contexts/AuthContext";
 import { API_ORIGIN } from "../services/api";
+import { userService } from "../services/userService";
+import { RatingStars } from "../components/RatingStars";
 import { PHILIPPINE_REGIONS } from "../data/philippineCities";
 
 const SKILL_LEVELS = [
@@ -242,8 +244,82 @@ function PasswordStrengthMeter({ password }) {
 
 const TABS = [
   { key: "profile", label: "Profile", icon: "bi-person" },
+  { key: "reviews", label: "Reviews", icon: "bi-star" },
   { key: "password", label: "Password", icon: "bi-lock" },
 ];
+
+function apiImage(path) {
+  if (!path) return null;
+  return /^https?:\/\//i.test(path) ? path : `${API_ORIGIN}${path}`;
+}
+
+function ReviewModal({ review, onClose }) {
+  const image = apiImage(review?.reviewer?.profile_image);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Review from ${review?.reviewer?.display_name || "Player"}`}
+        className="card w-full max-w-md p-6"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {image ? (
+              <img src={image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+            ) : (
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]"
+                aria-hidden="true"
+              >
+                <i className="bi bi-person-fill"></i>
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-[var(--color-text)]">
+                {review?.reviewer?.display_name || "Player"}
+              </p>
+              <RatingStars rating={review?.rating} size={15} />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 text-[var(--color-text-subtle)] transition-colors hover:text-[var(--color-text)]"
+            aria-label="Close"
+          >
+            <i className="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        {review?.comment ? (
+          <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-muted)]">
+            {review.comment}
+          </p>
+        ) : (
+          <p className="mt-4 text-sm italic text-[var(--color-text-subtle)]">
+            No written review was provided.
+          </p>
+        )}
+
+        {review?.created_at && (
+          <p className="mt-4 text-xs text-[var(--color-text-subtle)]">
+            {new Date(review.created_at).toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function PasswordField({ id, label, registration, error, show, onToggle, autoComplete, children }) {
   return (
@@ -279,6 +355,10 @@ function PasswordField({ id, label, registration, error, show, onToggle, autoCom
 export function Profile() {
   const { user, updateProfile, updatePassword, updateAvatar } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
+  const [reviews, setReviews] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState("");
+  const [selectedReview, setSelectedReview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -313,6 +393,38 @@ export function Profile() {
 
   const passwordForm = useForm();
   const password = passwordForm.watch("new_password");
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const loadReviews = async () => {
+      setReviewsLoading(true);
+      try {
+        const response = await userService.getProfile(user.id);
+        if (!cancelled) {
+          setReviews(response.data);
+          setReviewsError("");
+        }
+      } catch (err) {
+        if (!cancelled) setReviewsError(err.message || "Failed to load reviews");
+      } finally {
+        if (!cancelled) setReviewsLoading(false);
+      }
+    };
+    loadReviews();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!selectedReview) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setSelectedReview(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedReview]);
 
   const avatarSrc = user?.profile_image
     ? user.profile_image.startsWith("http")
@@ -625,7 +737,7 @@ export function Profile() {
                   </button>
                 </div>
               </form>
-            ) : (
+            ) : activeTab === "password" ? (
               <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} noValidate>
                 <div className="mb-5">
                   <h3 className="text-base font-semibold text-[var(--color-text)]">Change password</h3>
@@ -687,10 +799,98 @@ export function Profile() {
                   </button>
                 </div>
               </form>
+            ) : (
+              <div>
+                <div className="mb-5">
+                  <h3 className="text-base font-semibold text-[var(--color-text)]">Your reviews</h3>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                    Ratings and feedback other players have left you after sessions.
+                  </p>
+                </div>
+
+                {reviewsLoading ? (
+                  <p className="text-sm text-[var(--color-text-muted)]">Loading reviews...</p>
+                ) : reviewsError ? (
+                  <p role="alert" className="text-sm text-red-600">
+                    {reviewsError}
+                  </p>
+                ) : reviews?.total_reviews > 0 ? (
+                  <>
+                    <div className="mb-5 flex items-center gap-5 rounded-[var(--radius-md)] bg-[var(--color-bg-muted)] p-5">
+                      <div className="text-center">
+                        <p className="text-4xl font-bold leading-none text-[var(--color-text)]">
+                          {parseFloat(reviews.average_rating).toFixed(1)}
+                        </p>
+                        <div className="mt-2">
+                          <RatingStars rating={reviews.average_rating} size={16} />
+                        </div>
+                      </div>
+                      <div className="text-sm text-[var(--color-text-muted)]">
+                        Based on {reviews.total_reviews} review
+                        {reviews.total_reviews !== 1 ? "s" : ""}
+                      </div>
+                    </div>
+
+                    <ul className="divide-y divide-[var(--color-border)]">
+                      {reviews.recent_reviews?.map((review) => {
+                        const image = apiImage(review.reviewer?.profile_image);
+                        return (
+                          <li key={review.id} className="py-4">
+                            <div className="flex items-center gap-3">
+                              {image ? (
+                                <img
+                                  src={image}
+                                  alt=""
+                                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span
+                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]"
+                                  aria-hidden="true"
+                                >
+                                  <i className="bi bi-person-fill"></i>
+                                </span>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedReview(review)}
+                                  className="block max-w-full truncate text-left text-sm font-medium text-[var(--color-text)] transition-colors hover:text-[var(--color-lime-hover)]"
+                                >
+                                  {review.reviewer?.display_name || "Player"}
+                                </button>
+                                <RatingStars rating={review.rating} size={13} />
+                              </div>
+                              {review.created_at && (
+                                <span className="shrink-0 text-xs text-[var(--color-text-subtle)]">
+                                  {new Date(review.created_at).toLocaleDateString(undefined, {
+                                    year: "numeric",
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="py-2 text-sm text-[var(--color-text-muted)]">
+                    You have no reviews yet. Reviews appear after you complete sessions with other
+                    players.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
       </div>
+
+      {selectedReview && (
+        <ReviewModal review={selectedReview} onClose={() => setSelectedReview(null)} />
+      )}
     </div>
   );
 }

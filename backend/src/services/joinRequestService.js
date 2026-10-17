@@ -1,7 +1,31 @@
-const { Session, SessionParticipant, User, Notification } = require("../models");
+const { Session, SessionParticipant, User, Notification, PickleballCourt } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
-const { notifyJoinRequest, notifyRequestApproved, notifyRequestRejected, notifyParticipantWithdrew } = require("./notificationService");
+const { notifyJoinRequest, notifyRequestApproved, notifyRequestRejected, notifyParticipantWithdrew, notifyJoinRequestCancelled } = require("./notificationService");
+
+const mapVenue = (court) =>
+  court
+    ? {
+        id: court.id,
+        venue_name: court.name,
+        address: court.address,
+        city_or_area: court.city || court.address || "",
+      }
+    : null;
+
+const mapParticipatedSession = (participation) => {
+  const session = participation.session;
+  const confirmedParticipants = session.participants.filter((p) => p.status === "approved");
+
+  return {
+    ...session.toJSON(),
+    venue: mapVenue(session.court),
+    confirmed_count: confirmedParticipants.length,
+    open_slots: session.max_players - confirmedParticipants.length,
+    participation_status: participation.status,
+    requested_at: participation.requested_at,
+  };
+};
 
 const requestToJoin = async (sessionId, userId) => {
   const session = await Session.findByPk(sessionId, {
@@ -230,6 +254,29 @@ const rejectRequest = async (requestId, organizerId) => {
   return request;
 };
 
+const attachPaymentProof = async (requestId, userId, proofUrl) => {
+  const request = await SessionParticipant.findByPk(requestId, {
+    include: [{ model: Session, as: "session" }],
+  });
+
+  if (!request) {
+    throw new AppError("Join request not found", 404);
+  }
+
+  if (request.user_id !== userId) {
+    throw new AppError("You are not authorized to update this request", 403);
+  }
+
+  if (request.status !== "pending" && request.status !== "waitlisted") {
+    throw new AppError("Proof of payment can only be uploaded while your request is pending", 400);
+  }
+
+  request.payment_proof_image = proofUrl;
+  await request.save();
+
+  return request;
+};
+
 const cancelRequest = async (requestId, userId) => {
   const request = await SessionParticipant.findByPk(requestId, {
     include: [
@@ -271,6 +318,8 @@ const cancelRequest = async (requestId, userId) => {
     request.status = "cancelled";
     request.cancelled_at = new Date();
     await request.save();
+
+    await notifyJoinRequestCancelled(request.session_id, userId);
   } else {
     throw new AppError("Cannot cancel this request", 400);
   }
@@ -328,17 +377,19 @@ const getUserUpcomingSessions = async (userId) => {
             as: "organizer",
             attributes: ["id", "display_name", "profile_image"],
           },
+          { model: PickleballCourt, as: "court" },
+          {
+            model: SessionParticipant,
+            as: "participants",
+            attributes: ["id", "status"],
+          },
         ],
       },
     ],
     order: [[{ model: Session, as: "session" }, "session_date", "asc"]],
   });
 
-  return participations.map((p) => ({
-    ...p.session.toJSON(),
-    participation_status: p.status,
-    requested_at: p.requested_at,
-  }));
+  return participations.map(mapParticipatedSession);
 };
 
 const getUserPastSessions = async (userId) => {
@@ -370,17 +421,19 @@ const getUserPastSessions = async (userId) => {
             as: "organizer",
             attributes: ["id", "display_name", "profile_image"],
           },
+          { model: PickleballCourt, as: "court" },
+          {
+            model: SessionParticipant,
+            as: "participants",
+            attributes: ["id", "status"],
+          },
         ],
       },
     ],
     order: [[{ model: Session, as: "session" }, "session_date", "desc"]],
   });
 
-  return participations.map((p) => ({
-    ...p.session.toJSON(),
-    participation_status: p.status,
-    requested_at: p.requested_at,
-  }));
+  return participations.map(mapParticipatedSession);
 };
 
 module.exports = {
@@ -388,6 +441,7 @@ module.exports = {
   getJoinRequests,
   approveRequest,
   rejectRequest,
+  attachPaymentProof,
   cancelRequest,
   getUserParticipationRequests,
   getUserUpcomingSessions,

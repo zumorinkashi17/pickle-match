@@ -17,6 +17,7 @@ import { MySessions } from "./pages/MySessions";
 import { Notifications } from "./pages/Notifications";
 import { Profile } from "./pages/Profile";
 import { Venues } from "./pages/Venues";
+import { PlayerProfile } from "./pages/PlayerProfile";
 import { Onboarding } from "./pages/Onboarding";
 import { NotFound } from "./pages/NotFound";
 import { AdminDashboard } from "./features/admin/AdminDashboard";
@@ -67,6 +68,7 @@ function App() {
           <Route path="/browse" element={<BrowseSessions />} />
           <Route path="/venues" element={<Venues />} />
           <Route path="/sessions/:id" element={<SessionDetails />} />
+          <Route path="/players/:id" element={<PlayerProfile />} />
         </Route>
 
         <Route

@@ -3,14 +3,19 @@ const {
   getJoinRequests,
   approveRequest,
   rejectRequest,
+  attachPaymentProof,
   cancelRequest,
   getUserParticipationRequests,
   getUserUpcomingSessions,
   getUserPastSessions,
 } = require("../services/joinRequestService");
+const { AppError } = require("../middleware/errorMiddleware");
 
 const createJoinRequest = async (req, res, next) => {
   try {
+    if (req.user.role === "admin") {
+      throw new AppError("Admins cannot join sessions", 403);
+    }
     const participation = await requestToJoin(req.params.sessionId, req.user.id);
     res.status(201).json({
       success: true,
@@ -54,6 +59,29 @@ const reject = async (req, res, next) => {
       success: true,
       message: "Join request rejected",
       data: request,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const uploadProof = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "No image file provided",
+      });
+    }
+    const proofUrl = `/uploads/${req.file.filename}`;
+    const request = await attachPaymentProof(req.params.id, req.user.id, proofUrl);
+    res.status(201).json({
+      success: true,
+      message: "Proof of payment uploaded",
+      data: {
+        id: request.id,
+        payment_proof_image: request.payment_proof_image,
+      },
     });
   } catch (error) {
     next(error);
@@ -114,6 +142,7 @@ module.exports = {
   listJoinRequests,
   approve,
   reject,
+  uploadProof,
   cancel,
   getMyRequests,
   getUpcoming,
