@@ -1,5 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+const API_URL = import.meta.env.VITE_API_URL || "/api";
+export const API_ORIGIN = "";
 export const TOKEN_KEY = "picklematch_token";
 
 class ApiError extends Error {
@@ -172,6 +172,7 @@ export const adminApi = {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/admin/sessions${query ? `?${query}` : ""}`);
   },
+  getSession: (id) => apiRequest(`/admin/sessions/${id}`),
   listReports: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/admin/reports${query ? `?${query}` : ""}`);

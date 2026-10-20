@@ -1,7 +1,7 @@
 const { Report, User, Session, SessionParticipant } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
-const { notifyAdmins } = require("./notificationService");
+const { notifyAdmins, createNotification } = require("./notificationService");
 
 const createReport = async (reporterId, reportData) => {
   const reportedUser = await User.findByPk(reportData.reported_user_id);
@@ -160,6 +160,40 @@ const updateReport = async (reportId, adminId, updateData) => {
   }
 
   await report.save();
+
+  try {
+    if (updateData.status) {
+      const statusLabels = {
+        pending: "is pending review",
+        investigating: "is now being investigated",
+        resolved: "has been resolved",
+        dismissed: "has been dismissed",
+      };
+      const statusText = statusLabels[updateData.status] || `has been updated to "${updateData.status}"`;
+
+      let message = `Your report has been reviewed and ${statusText}.`;
+      if (updateData.resolution_notes) {
+        message += ` Resolution notes: ${updateData.resolution_notes}`;
+      }
+
+      await createNotification(
+        report.reporter_id,
+        "Report Update",
+        message,
+        report.session_id
+      );
+    } else if (updateData.resolution_notes !== undefined) {
+      await createNotification(
+        report.reporter_id,
+        "Report Update",
+        `Resolution notes were added to your report: ${updateData.resolution_notes}`,
+        report.session_id
+      );
+    }
+  } catch (notificationError) {
+    console.error("Failed to notify reporter of report update:", notificationError);
+  }
+
   return getReportById(reportId);
 };
 

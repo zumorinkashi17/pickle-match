@@ -1,47 +1,46 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { useForm } from "react-hook-form";
-import { adminService } from "../../services/adminService";
-import { venueService } from "../../services/venueService";
+import Swal from "sweetalert2";
+import { pickleballCourtService } from "../../services/pickleballCourtService";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
-
-const VENUE_FIELDS = [
-  { name: "venue_name", label: "Venue Name", required: true },
-  { name: "address", label: "Address", required: true, type: "textarea" },
-  { name: "city_or_area", label: "City / Area", required: true },
-  { name: "description", label: "Description", type: "textarea" },
-  { name: "contact_information", label: "Contact Information" },
-  { name: "website_url", label: "Website URL", type: "url" },
-  { name: "is_active", label: "Active", type: "checkbox" },
-];
 
 export function VenueManagement() {
   const [venues, setVenues] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [showModal, setShowModal] = useState(false);
   const [editingVenue, setEditingVenue] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [filters, setFilters] = useState({ search: "", status: "" });
 
   const {
     register,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors },
   } = useForm();
 
-  const fetchVenues = async (page = 1) => {
+  const fetchVenues = async (page = 1, filterOverrides = null) => {
     setLoading(true);
     try {
-      const response = await venueService.list({ page, limit: 20 });
-      setVenues(response.data);
+      const params = { page, limit: 10, ...filters, ...filterOverrides };
+      Object.keys(params).forEach((key) => {
+        if (params[key] === "") delete params[key];
+      });
+      const response = await pickleballCourtService.list(params);
+      setVenues(response.courts);
       setPagination(response.pagination);
     } catch (error) {
       console.error("Failed to load venues:", error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleFilterChange = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    fetchVenues(1, { [key]: value });
   };
 
   const handlePageChange = (page) => {
@@ -51,30 +50,48 @@ export function VenueManagement() {
 
   const openCreateModal = () => {
     setEditingVenue(null);
-    reset({
-      venue_name: "",
-      address: "",
-      city_or_area: "",
-      description: "",
-      contact_information: "",
-      website_url: "",
-      is_active: true,
-    });
+    reset({ name: "", address: "", latitude: "", longitude: "" });
     setShowModal(true);
   };
 
   const openEditModal = (venue) => {
     setEditingVenue(venue);
     reset({
-      venue_name: venue.venue_name,
-      address: venue.address,
-      city_or_area: venue.city_or_area,
-      description: venue.description || "",
-      contact_information: venue.contact_information || "",
-      website_url: venue.website_url || "",
-      is_active: venue.is_active,
+      name: venue.name || venue.venue_name || "",
+      address: venue.address || "",
+      latitude: venue.latitude || "",
+      longitude: venue.longitude || "",
     });
     setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingVenue(null);
+  };
+
+  const handleToggleStatus = async (venue) => {
+    const newStatus = venue.status === "active" ? "closed" : "active";
+    try {
+      await pickleballCourtService.update(venue.id, { status: newStatus });
+      setVenues((prev) => prev.map((v) => (v.id === venue.id ? { ...v, status: newStatus } : v)));
+      await Swal.fire({
+        icon: "success",
+        title: newStatus === "active" ? "Venue Activated!" : "Venue Deactivated!",
+        text: newStatus === "active" ? "The venue is now active." : "The venue has been deactivated.",
+        timer: 2000,
+        timerProgressBar: true,
+        showConfirmButton: false,
+        position: "center",
+        toast: true,
+      });
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: error.message || "Failed to update status. Please try again.",
+      });
+    }
   };
 
   const onSubmit = async (data) => {
@@ -82,32 +99,45 @@ export function VenueManagement() {
     try {
       const venueData = {
         ...data,
-        is_active: data.is_active === true || data.is_active === "true",
+        latitude: data.latitude ? parseFloat(data.latitude) : null,
+        longitude: data.longitude ? parseFloat(data.longitude) : null,
       };
       if (editingVenue) {
-        await adminService.updateVenue(editingVenue.id, venueData);
-        setVenues((prev) =>
-          prev.map((v) => (v.id === editingVenue.id ? { ...v, ...venueData } : v))
-        );
+        await pickleballCourtService.update(editingVenue.id, venueData);
+        setVenues((prev) => prev.map((v) => (v.id === editingVenue.id ? { ...v, ...venueData } : v)));
+        await Swal.fire({
+          icon: "success",
+          title: "Venue Updated!",
+          text: "The venue has been updated successfully.",
+          timer: 2000,
+          timerProgressBar: true,
+          showConfirmButton: false,
+          position: "center",
+          toast: true,
+        });
       } else {
-        const response = await adminService.createVenue(venueData);
+        const response = await pickleballCourtService.create(venueData);
         setVenues((prev) => [response.data, ...prev]);
+        await Swal.fire({
+          icon: "success",
+          title: "Venue Added!",
+          text: "The new venue has been added successfully.",
+          timer: 2000,
+          timerProgressBar: true,
+          showConfirmButton: false,
+          position: "center",
+          toast: true,
+        });
       }
-      setShowModal(false);
+      closeModal();
     } catch (error) {
-      alert("Failed to save venue: " + error.message);
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: error.message || "Failed to save venue. Please try again.",
+      });
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleDelete = async (venueId) => {
-    if (!confirm("Are you sure you want to delete this venue? This cannot be undone.")) return;
-    try {
-      await adminService.deleteVenue(venueId);
-      setVenues((prev) => prev.filter((v) => v.id !== venueId));
-    } catch (error) {
-      alert("Failed to delete venue: " + error.message);
     }
   };
 
@@ -117,111 +147,178 @@ export function VenueManagement() {
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center py-5">
+      <div className="flex h-screen items-center justify-center">
         <LoadingSpinner size="large" />
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 className="h3 fw-bold mb-0">Venue Management</h1>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[var(--color-text)]">Venue Management</h1>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Add, edit, and remove pickleball courts across the platform.
+          </p>
+        </div>
         <button className="btn btn-primary" onClick={openCreateModal}>
-          <i className="bi bi-plus-circle me-2"></i>Add Venue
+          <i className="bi bi-plus-lg"></i> Add Venue
         </button>
       </div>
 
-      <div className="card border-0 shadow-sm">
-        <div className="table-responsive">
-          <table className="table table-hover mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Venue</th>
-                <th>Location</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th>Actions</th>
+      <div className="card p-3">
+        <form onSubmit={(e) => { e.preventDefault(); handleFilterChange("search", e.target.search.value); }}>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="relative min-w-[16rem]">
+              <i className="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-subtle)] text-sm"></i>
+              <input
+                type="text"
+                name="search"
+                className="input pl-9 h-8 py-1 text-sm w-full"
+                placeholder="Search by name or address..."
+                defaultValue={filters.search}
+              />
+            </div>
+            <label className="toggle-wrapper whitespace-nowrap flex-shrink-0" style={{ width: "auto" }}>
+              <input
+                id="venue-status-filter"
+                className="toggle-input"
+                type="checkbox"
+                checked={filters.status === "closed"}
+                onChange={(e) => {
+                  handleFilterChange("status", e.target.checked ? "closed" : "");
+                }}
+              />
+              <span className="toggle-track" aria-hidden="true"><span className="toggle-thumb"></span></span>
+              <span className="toggle-label text-sm text-[var(--color-text-muted)]">Show inactive venues</span>
+            </label>
+          </div>
+        </form>
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg-muted)]">
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Court</th>
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Address</th>
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Coordinates</th>
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Status</th>
+                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Added</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--color-border)]">
               {venues.map((venue) => (
-                <tr key={venue.id}>
-                  <td>
-                    <div className="fw-medium">{venue.venue_name}</div>
-                    {venue.description && <small className="text-muted">{venue.description.substring(0, 80)}...</small>}
+                <tr key={venue.id} className="hover:bg-[var(--color-bg-muted)] last:border-b-0">
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-[var(--color-text)]">{venue.name || venue.venue_name}</div>
                   </td>
-                  <td>
-                    <div>{venue.address}</div>
-                    <small className="text-muted">{venue.city_or_area}</small>
+                  <td className="px-4 py-3 text-sm text-[var(--color-text-muted)] max-w-[200px] truncate">{venue.address}</td>
+                  <td className="px-4 py-3">
+                    <div className="text-xs text-[var(--color-text-muted)] font-mono">
+                      <span className="block">{parseFloat(venue.latitude).toFixed(5)}</span>
+                      <span className="block">{parseFloat(venue.longitude).toFixed(5)}</span>
+                    </div>
                   </td>
-                  <td>
-                    <span className={`badge bg-${venue.is_active ? "success" : "secondary"}`}>
-                      {venue.is_active ? "Active" : "Inactive"}
+                  <td className="px-4 py-3">
+                    <span className={`status-badge text-xs border ${
+                      venue.status === "active"
+                        ? "bg-[var(--color-lime-bg)] text-[var(--color-lime-hover)] border-[var(--color-lime-light)]"
+                        : venue.status === "pending"
+                        ? "bg-[#fef3c7] text-[#b45309] border-[#fde68a]"
+                        : venue.status === "closed"
+                        ? "bg-[#fee2e2] text-[#b91c1c] border-[#fca5a5]"
+                        : "bg-[var(--color-bg-muted)] text-[var(--color-text-muted)] border-[var(--color-border)]"
+                    }`}>
+                      {venue.status.charAt(0).toUpperCase() + venue.status.slice(1)}
                     </span>
                   </td>
-                  <td>{format(new Date(venue.created_at), "MMM d, yyyy")}</td>
-                  <td>
-                    <div className="btn-group btn-group-sm">
+                  <td className="px-4 py-3 text-sm text-[var(--color-text-muted)]">
+                    {format(new Date(venue.created_at), "MMM d, yyyy")}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-2">
                       <button
-                        className="btn btn-outline-primary"
+                        className="btn btn-ghost size-9 text-[var(--color-text)] hover:text-[var(--color-lime-hover)] hover:bg-[var(--color-lime-bg)] rounded-md"
                         onClick={() => openEditModal(venue)}
+                        title="Edit venue"
+                        aria-label="Edit venue"
                       >
-                        <i className="bi bi-pencil"></i>
+                        <i className="bi bi-pencil text-sm"></i>
                       </button>
                       <button
-                        className="btn btn-outline-danger"
-                        onClick={() => handleDelete(venue.id)}
+                        className={`btn btn-ghost size-9 rounded-md ${
+                          venue.status === "active"
+                            ? "text-[var(--color-text-muted)] hover:text-red-600 hover:bg-[#fee2e2]"
+                            : "text-[var(--color-text-muted)] hover:text-green-600 hover:bg-[#dcfce7]"
+                        }`}
+                        onClick={() => handleToggleStatus(venue)}
+                        title={venue.status === "active" ? "Deactivate venue" : "Activate venue"}
+                        aria-label={venue.status === "active" ? "Deactivate venue" : "Activate venue"}
                       >
-                        <i className="bi bi-trash"></i>
+                        <i className={`bi ${venue.status === "active" ? "bi-slash-circle text-sm" : "bi-check-circle text-sm"}`}></i>
                       </button>
                     </div>
                   </td>
                 </tr>
               ))}
+              {venues.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-[var(--color-text-muted)]">
+                    No venues found.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
 
         {pagination.totalPages > 1 && (
-          <div className="card-footer bg-white border-0">
-            <nav aria-label="Venues pagination">
-              <ul className="pagination justify-content-center mb-0">
-                <li className={`page-item ${pagination.page === 1 ? "disabled" : ""}`}>
-                  <button
-                    className="page-link"
-                    onClick={() => handlePageChange(pagination.page - 1)}
-                    disabled={pagination.page === 1}
-                  >
-                    <i className="bi bi-chevron-left"></i>
+          <div className="border-t border-[var(--color-border)] p-3">
+            <nav className="pagination-nav" aria-label="Venues pagination" style={{ marginTop: 0 }}>
+              <ul className="pagination-list">
+                <li className={`page-item ${pagination.page === 1 ? "opacity-50 pointer-events-none" : ""}`}>
+                  <button className="page-btn" onClick={() => handlePageChange(pagination.page - 1)} disabled={pagination.page === 1} aria-label="Previous page">
+                    <i className="bi bi-chevron-left" aria-hidden="true"></i>
                   </button>
                 </li>
-                {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (pagination.totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (pagination.page <= 3) {
-                    pageNum = i + 1;
-                  } else if (pagination.page >= pagination.totalPages - 2) {
-                    pageNum = pagination.totalPages - 4 + i;
+                {(() => {
+                  const pages = [];
+                  const total = pagination.totalPages;
+                  const current = pagination.page;
+                  if (total <= 5) {
+                    for (let i = 1; i <= total; i++) pages.push(i);
                   } else {
-                    pageNum = pagination.page - 2 + i;
+                    pages.push(1);
+                    if (current > 3) pages.push("...");
+                    for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) pages.push(i);
+                    if (current < total - 2) pages.push("...");
+                    pages.push(total);
                   }
-                  return (
-                    <li key={pageNum} className={`page-item ${pagination.page === pageNum ? "active" : ""}`}>
-                      <button className="page-link" onClick={() => handlePageChange(pageNum)}>
-                        {pageNum}
-                      </button>
-                    </li>
+                  return pages.map((p, idx) =>
+                    p === "..." ? (
+                      <li key={`ellipsis-${idx}`} className="page-item">
+                        <span className="page-btn pointer-events-none text-[var(--color-text-muted)]">…</span>
+                      </li>
+                    ) : (
+                      <li key={p} className="page-item">
+                        <button
+                          className={`page-btn ${pagination.page === p ? "bg-[var(--color-lime)] border-[var(--color-lime)] text-[var(--color-dark-blue)]" : ""}`}
+                          onClick={() => handlePageChange(p)}
+                          aria-current={pagination.page === p ? "page" : undefined}
+                        >
+                          {p}
+                        </button>
+                      </li>
+                    )
                   );
-                })}
-                <li className={`page-item ${pagination.page === pagination.totalPages ? "disabled" : ""}`}>
-                  <button
-                    className="page-link"
-                    onClick={() => handlePageChange(pagination.page + 1)}
-                    disabled={pagination.page === pagination.totalPages}
-                  >
-                    <i className="bi bi-chevron-right"></i>
+                })()}
+                <li className={`page-item ${pagination.page === pagination.totalPages ? "opacity-50 pointer-events-none" : ""}`}>
+                  <button className="page-btn" onClick={() => handlePageChange(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} aria-label="Next page">
+                    <i className="bi bi-chevron-right" aria-hidden="true"></i>
                   </button>
                 </li>
               </ul>
@@ -230,62 +327,107 @@ export function VenueManagement() {
         )}
       </div>
 
-      <div className="modal fade" tabIndex="-1" aria-hidden="true" show={showModal} onHide={() => setShowModal(false)}>
-        <div className="modal-dialog modal-lg">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h5 className="modal-title">{editingVenue ? "Edit Venue" : "Add New Venue"}</h5>
-              <button type="button" className="btn-close" onClick={() => setShowModal(false)}></button>
+      {/* Add / Edit Modal */}
+      {showModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 pt-4"
+          onClick={closeModal}
+          role="presentation"
+        >
+          <div
+            className="card relative w-full max-w-md p-0 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="bg-[var(--color-bg-muted)] px-6 pt-6 pb-5 rounded-t-[inherit]">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[var(--color-text)] leading-tight">
+                    {editingVenue ? "Edit Venue" : "Add New Venue"}
+                  </h2>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                    {editingVenue ? "Update the court details below." : "Fill in the details to add a new court."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="size-8 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] flex items-center justify-center hover:text-[var(--color-text)] transition-colors flex-shrink-0"
+                  aria-label="Close"
+                >
+                  <i className="bi bi-x text-base"></i>
+                </button>
+              </div>
             </div>
+
+            {/* Form */}
             <form onSubmit={handleSubmit(onSubmit)}>
-              <div className="modal-body">
-                <div className="row g-3">
-                  {VENUE_FIELDS.map((field) => (
-                    <div key={field.name} className={field.name === "description" ? "col-12" : "col-md-6"}>
-                      <label htmlFor={field.name} className="form-label">
-                        {field.label} {field.required && <span className="text-danger">*</span>}
-                      </label>
-                      {field.type === "textarea" ? (
-                        <textarea
-                          className={`form-control ${errors[field.name] ? "is-invalid" : ""}`}
-                          id={field.name}
-                          rows={3}
-                          {...register(field.name, field.required ? { required: "Required" } : {})}
-                        />
-                      ) : field.type === "checkbox" ? (
-                        <div className="form-check mt-2">
-                          <input
-                            className="form-check-input"
-                            type="checkbox"
-                            id={field.name}
-                            {...register(field.name)}
-                          />
-                        </div>
-                      ) : (
-                        <input
-                          type={field.type || "text"}
-                          className={`form-control ${errors[field.name] ? "is-invalid" : ""}`}
-                          id={field.name}
-                          {...register(field.name, field.required ? { required: "Required" } : {})}
-                        />
-                      )}
-                      {errors[field.name] && <div className="invalid-feedback">{errors[field.name].message}</div>}
-                    </div>
-                  ))}
+              <div className="px-6 py-4 space-y-3">
+                <div>
+                  <label htmlFor="name" className="label">Court Name <span className="text-red-500">*</span></label>
+                  <input
+                    id="name"
+                    type="text"
+                    className={`input ${errors.name ? "border-red-500" : ""}`}
+                    placeholder="e.g. SM Mall Pickleball Court"
+                    {...register("name", { required: "Court name is required" })}
+                  />
+                  {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name.message}</p>}
+                </div>
+
+                <div>
+                  <label htmlFor="address" className="label">Address <span className="text-red-500">*</span></label>
+                  <textarea
+                    id="address"
+                    rows={2}
+                    className={`input resize-none ${errors.address ? "border-red-500" : ""}`}
+                    placeholder="Full address of the court"
+                    {...register("address", { required: "Address is required" })}
+                  />
+                  {errors.address && <p className="text-xs text-red-500 mt-1">{errors.address.message}</p>}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="latitude" className="label">Latitude <span className="text-red-500">*</span></label>
+                    <input
+                      id="latitude"
+                      type="number"
+                      step="any"
+                      className={`input font-mono text-sm ${errors.latitude ? "border-red-500" : ""}`}
+                      placeholder="e.g. 14.5995"
+                      {...register("latitude", { required: "Required" })}
+                    />
+                    {errors.latitude && <p className="text-xs text-red-500 mt-1">{errors.latitude.message}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="longitude" className="label">Longitude <span className="text-red-500">*</span></label>
+                    <input
+                      id="longitude"
+                      type="number"
+                      step="any"
+                      className={`input font-mono text-sm ${errors.longitude ? "border-red-500" : ""}`}
+                      placeholder="e.g. 120.9842"
+                      {...register("longitude", { required: "Required" })}
+                    />
+                    {errors.longitude && <p className="text-xs text-red-500 mt-1">{errors.longitude.message}</p>}
+                  </div>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>
+
+              <div className="px-6 py-4 border-t border-[var(--color-border)] flex justify-end gap-3">
+                <button type="button" className="btn btn-ghost text-sm px-4 py-1.5" onClick={closeModal} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? "Saving..." : (editingVenue ? "Update" : "Create")}
+                <button type="submit" className="btn btn-primary text-sm px-4 py-1.5" disabled={submitting}>
+                  {submitting ? "Saving..." : editingVenue ? "Update" : "Create"}
                 </button>
               </div>
             </form>
           </div>
         </div>
-      </div>
+      )}
+
     </div>
   );
 }

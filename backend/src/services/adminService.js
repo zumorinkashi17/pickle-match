@@ -150,6 +150,12 @@ const getUserById = async (userId) => {
         ],
         limit: 5,
       },
+      {
+        model: Review,
+        as: "receivedReviews",
+        attributes: ["rating"],
+        required: false,
+      },
     ],
   });
 
@@ -157,7 +163,24 @@ const getUserById = async (userId) => {
     throw new AppError("User not found", 404);
   }
 
-  return user;
+  const organizedCount = await Session.count({ where: { organizer_id: userId } });
+  const participatedCount = await SessionParticipant.count({
+    where: { user_id: userId, status: "approved" },
+  });
+
+  const ratings = (user.receivedReviews || []).map((r) => r.rating);
+  const averageRating =
+    ratings.length > 0
+      ? (ratings.reduce((sum, r) => sum + r, 0) / ratings.length).toFixed(1)
+      : 0;
+
+  return {
+    ...user.toJSON(),
+    average_rating: averageRating,
+    total_reviews: ratings.length,
+    organized_count: organizedCount,
+    participated_count: participatedCount,
+  };
 };
 
 const updateUserRole = async (userId, role) => {
@@ -185,12 +208,18 @@ const updateUserStatus = async (userId, isActive) => {
 };
 
 const getSessions = async (filters = {}) => {
-  const { page = 1, limit = 20, status, organizer_id } = filters;
+  const { page = 1, limit = 20, status, organizer_id, search } = filters;
   const offset = (page - 1) * limit;
 
   const where = {};
   if (status) where.status = status;
   if (organizer_id) where.organizer_id = organizer_id;
+  if (search) {
+    where[Op.or] = [
+      { session_title: { [Op.iLike]: `%${search}%` } },
+      { "$organizer.display_name$": { [Op.iLike]: `%${search}%` } },
+    ];
+  }
 
   const { count, rows } = await Session.findAndCountAll({
     where,
@@ -206,14 +235,79 @@ const getSessions = async (filters = {}) => {
     order: [["created_at", "DESC"]],
   });
 
+  const sessionIds = rows.map((s) => s.id);
+  const participantCounts = await SessionParticipant.findAll({
+    attributes: [
+      "session_id",
+      [require("sequelize").fn("COUNT", require("sequelize").col("id")), "count"],
+    ],
+    where: {
+      session_id: sessionIds,
+      status: "approved",
+    },
+    group: ["session_id"],
+    raw: true,
+  });
+
+  const countMap = {};
+  participantCounts.forEach((p) => {
+    countMap[p.session_id] = parseInt(p.count);
+  });
+
   return {
-    sessions: rows,
+    sessions: rows.map((s) => ({
+      ...s.toJSON(),
+      confirmed_count: countMap[s.id] || 0,
+    })),
     pagination: {
       total: count,
       page: parseInt(page),
       limit: parseInt(limit),
       totalPages: Math.ceil(count / limit),
     },
+  };
+};
+
+const getSessionById = async (sessionId) => {
+  const session = await Session.findByPk(sessionId, {
+    include: [
+      {
+        model: User,
+        as: "organizer",
+        attributes: ["id", "display_name", "email"],
+      },
+      {
+        model: SessionParticipant,
+        as: "participants",
+        where: { status: "approved" },
+        required: false,
+        include: [
+          {
+            model: User,
+            as: "user",
+            attributes: ["id", "display_name", "email"],
+          },
+        ],
+      },
+      {
+        model: PickleballCourt,
+        as: "court",
+        attributes: ["id", "name", "address"],
+        required: false,
+      },
+    ],
+  });
+
+  if (!session) throw new AppError("Session not found", 404);
+
+  const pendingCount = await SessionParticipant.count({
+    where: { session_id: sessionId, status: "pending" },
+  });
+
+  return {
+    ...session.toJSON(),
+    confirmed_count: (session.participants || []).length,
+    pending_count: pendingCount,
   };
 };
 
@@ -326,6 +420,7 @@ module.exports = {
   updateUserRole,
   updateUserStatus,
   getSessions,
+  getSessionById,
   getReports,
   getParticipationReport,
 };

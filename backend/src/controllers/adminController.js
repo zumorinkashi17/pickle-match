@@ -5,6 +5,7 @@ const {
   updateUserRole,
   updateUserStatus,
   getSessions,
+  getSessionById,
   getReports,
   getParticipationReport,
 } = require("../services/adminService");
@@ -77,6 +78,15 @@ const updateStatus = async (req, res, next) => {
   }
 };
 
+const getSession = async (req, res, next) => {
+  try {
+    const session = await getSessionById(req.params.id);
+    res.json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const listSessions = async (req, res, next) => {
   try {
     const result = await getSessions(req.query);
@@ -122,6 +132,7 @@ module.exports = {
   updateRole,
   updateStatus,
   listSessions,
+  getSession,
   listReports,
   getParticipation,
 };

@@ -6,6 +6,7 @@ const {
   updateRole,
   updateStatus,
   listSessions,
+  getSession,
   listReports,
   getParticipation,
 } = require("../controllers/adminController");
@@ -27,6 +28,7 @@ router.get("/users/:id", authenticate, authorize("admin"), userIdValidation, val
 router.patch("/users/:id/role", authenticate, authorize("admin"), updateUserRoleValidation, validate, updateRole);
 router.patch("/users/:id/status", authenticate, authorize("admin"), updateUserStatusValidation, validate, updateStatus);
 router.get("/sessions", authenticate, authorize("admin"), listSessions);
+router.get("/sessions/:id", authenticate, authorize("admin"), getSession);
 router.get("/reports", authenticate, authorize("admin"), listReports);
 router.get("/reports/participation", authenticate, authorize("admin"), getParticipation);
 

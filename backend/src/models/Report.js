@@ -37,6 +37,22 @@ const Report = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    description: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    resolution_notes: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    reviewed_by: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    reviewed_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
     status: {
       type: DataTypes.ENUM("pending", "investigating", "resolved", "dismissed"),
       allowNull: false,

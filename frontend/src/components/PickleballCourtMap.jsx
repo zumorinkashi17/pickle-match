@@ -122,8 +122,8 @@ export function CourtMapWrapper({ initialLat, initialLng, onCourtSelect }) {
     setLoading(true);
     try {
       const result = await pickleballCourtService.list({ ...filters, status: "active" });
-      setCourts(result.data.courts || result.courts);
-      setTotalResults(result.pagination?.total || result.data?.pagination?.total || 0);
+      setCourts(result.courts || []);
+      setTotalResults(result.pagination?.total || 0);
     } catch (err) {
       console.error("Failed to load courts:", err);
     } finally { setLoading(false); }

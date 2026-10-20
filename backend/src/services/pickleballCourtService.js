@@ -1,4 +1,4 @@
-const { PickleballCourt, User } = require("../models");
+const { PickleballCourt } = require("../models");
 const { Op } = require("sequelize");
 const { AppError } = require("../middleware/errorMiddleware");
 
@@ -13,21 +13,16 @@ const haversineDistance = (lat1, lon1, lat2, lon2) => {
   return EARTH_RADIUS_MILES * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-const createCourt = async (courtData, userId = null) => {
+const createCourt = async (courtData) => {
   const court = await PickleballCourt.create({
     ...courtData,
-    submitted_by: userId,
-    status: userId ? "pending" : "pending",
+    status: "pending",
   });
   return court;
 };
 
 const getCourtById = async (id) => {
-  const court = await PickleballCourt.findByPk(id, {
-    include: [
-      { model: User, as: "submitter", attributes: ["id", "display_name"] },
-    ],
-  });
+  const court = await PickleballCourt.findByPk(id);
   if (!court) throw new AppError("Court not found", 404);
   return court;
 };
@@ -37,11 +32,7 @@ const getCourts = async (filters = {}) => {
     page = 1,
     limit = 20,
     search,
-    city,
-    state,
-    zip_code,
-    country,
-    status = "active",
+    status,
     min_lat,
     max_lat,
     min_lng,
@@ -49,32 +40,18 @@ const getCourts = async (filters = {}) => {
     center_lat,
     center_lng,
     radius_miles,
-    surface_type,
-    lighting,
-    indoor,
-    free_to_play,
     sort_by = "created_at",
     sort_order = "DESC",
   } = filters;
 
   const offset = (page - 1) * limit;
-  const where = { status };
-
-  if (country && country !== "all") where.country = country;
-  if (city) where.city = { [Op.iLike]: `%${city}%` };
-  if (state) where.state = state;
-  if (zip_code) where.zip_code = zip_code;
-  if (surface_type) where.surface_type = surface_type;
-  if (lighting !== undefined) where.lighting = lighting === "true";
-  if (indoor !== undefined) where.indoor = indoor === "true";
-  if (free_to_play !== undefined) where.free_to_play = free_to_play === "true";
+  const where = {};
+  if (status && status !== "all") where.status = status;
 
   if (search) {
     where[Op.or] = [
       { name: { [Op.iLike]: `%${search}%` } },
       { address: { [Op.iLike]: `%${search}%` } },
-      { city: { [Op.iLike]: `%${search}%` } },
-      { description: { [Op.iLike]: `%${search}%` } },
     ];
   }
 
@@ -93,7 +70,6 @@ const getCourts = async (filters = {}) => {
 
   const { count, rows } = await PickleballCourt.findAndCountAll({
     where,
-    include: [{ model: User, as: "submitter", attributes: ["id", "display_name"] }],
     limit: parseInt(limit),
     offset: parseInt(offset),
     order,
@@ -119,64 +95,39 @@ const getCourts = async (filters = {}) => {
   };
 };
 
-const updateCourt = async (id, updateData, userId, isAdmin = false) => {
+const updateCourt = async (id, updateData, isAdmin = false) => {
   const court = await PickleballCourt.findByPk(id);
   if (!court) throw new AppError("Court not found", 404);
 
-  if (!isAdmin && court.submitted_by !== userId) {
-    throw new AppError("Not authorized to update this court", 403);
-  }
-
-  const allowedUpdates = [
-    "name", "description", "address", "city", "state", "zip_code", "country",
-    "court_count", "surface_type", "lighting", "indoor", "free_to_play",
-    "membership_required", "reservation_required", "hours_open", "amenities",
-    "contact_phone", "contact_email", "website",
-  ];
+  const allowedUpdates = ["name", "address", "latitude", "longitude"];
 
   for (const key of allowedUpdates) {
     if (updateData[key] !== undefined) court[key] = updateData[key];
   }
 
   if (isAdmin && updateData.status) court.status = updateData.status;
-  if (isAdmin && updateData.is_verified !== undefined) court.is_verified = updateData.is_verified;
 
   await court.save();
   return getCourtById(id);
 };
 
-const deleteCourt = async (id, userId, isAdmin = false) => {
+const deleteCourt = async (id) => {
   const court = await PickleballCourt.findByPk(id);
   if (!court) throw new AppError("Court not found", 404);
-
-  if (!isAdmin && court.submitted_by !== userId) {
-    throw new AppError("Not authorized to delete this court", 403);
-  }
 
   await court.destroy();
   return { message: "Court deleted successfully" };
 };
 
 const getCourtStats = async () => {
-  const [total, active, pending, byState, bySurface] = await Promise.all([
+  const [total, active, pending, closed] = await Promise.all([
     PickleballCourt.count(),
     PickleballCourt.count({ where: { status: "active" } }),
     PickleballCourt.count({ where: { status: "pending" } }),
-    PickleballCourt.findAll({
-      attributes: ["state", [require("sequelize").fn("COUNT", require("sequelize").col("id")), "count"]],
-      where: { status: "active", country: "USA" },
-      group: ["state"],
-      order: [[require("sequelize").fn("COUNT", require("sequelize").col("id")), "DESC"]],
-      limit: 20,
-    }),
-    PickleballCourt.findAll({
-      attributes: ["surface_type", [require("sequelize").fn("COUNT", require("sequelize").col("id")), "count"]],
-      where: { status: "active", surface_type: { [Op.ne]: null } },
-      group: ["surface_type"],
-    }),
+    PickleballCourt.count({ where: { status: "closed" } }),
   ]);
 
-  return { total, active, pending, byState, bySurface };
+  return { total, active, pending, closed };
 };
 
 module.exports = {

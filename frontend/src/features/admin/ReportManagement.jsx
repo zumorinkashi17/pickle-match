@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
+import { useNavigate } from "react-router-dom";
 import { adminService } from "../../services/adminService";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 
@@ -41,14 +42,12 @@ function StatusBadge({ status }) {
   );
 }
 
-function ReportModal({ report, onClose, onSave, updating, error }) {
+function ReportModal({ report, onClose, onSave, onNavigateToSession, updating, error }) {
   const [status, setStatus] = useState(report.status);
   const [notes, setNotes] = useState(report.resolution_notes || "");
 
   useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
+    const onKeyDown = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
@@ -58,7 +57,7 @@ function ReportModal({ report, onClose, onSave, updating, error }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-6"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-4 pb-4 pt-4"
       onClick={onClose}
       role="presentation"
     >
@@ -66,130 +65,122 @@ function ReportModal({ report, onClose, onSave, updating, error }) {
         role="dialog"
         aria-modal="true"
         aria-label="Report details"
-        className="card relative w-full max-w-2xl p-6 shadow-lg"
-        onClick={(event) => event.stopPropagation()}
+        className="card relative w-full max-w-lg p-0 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-[var(--color-text)]">
-              Report Details
-            </h2>
-            <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
-              Submitted {format(new Date(report.created_at), "MMM d, yyyy · h:mm a")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 text-[var(--color-text-subtle)] transition-colors hover:text-[var(--color-text)]"
-            aria-label="Close"
-          >
-            <i className="bi bi-x-lg"></i>
-          </button>
-        </div>
-
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-              Reporter
-            </p>
-            <p className="mt-1 text-sm font-medium text-[var(--color-text)]">
-              {reporter?.display_name || "Unknown"}
-            </p>
-            {reporter?.email && (
-              <p className="text-xs text-[var(--color-text-muted)]">{reporter.email}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-              Reported User
-            </p>
-            <p className="mt-1 text-sm font-medium text-[var(--color-text)]">
-              {reported?.display_name || "Unknown"}
-            </p>
-            {reported?.email && (
-              <p className="text-xs text-[var(--color-text-muted)]">{reported.email}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-              Reason
-            </p>
-            <div className="mt-1">
-              <span className={`status-badge ${REASON_STYLES}`}>
-                {REASON_LABELS[report.reason] || report.reason}
-              </span>
+        {/* Hero header */}
+        <div className="bg-[var(--color-bg-muted)] px-6 pt-6 pb-5 rounded-t-[inherit]">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold text-[var(--color-text)] leading-tight">Report Details</h2>
+              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                <i className="bi bi-calendar3 mr-1"></i>
+                Submitted {format(new Date(report.created_at), "MMM d, yyyy · h:mm a")}
+              </p>
+              <div className="flex items-center gap-2 mt-3 flex-wrap">
+                <StatusBadge status={report.status} />
+                <span className={`status-badge border ${REASON_STYLES}`}>
+                  {REASON_LABELS[report.reason] || report.reason}
+                </span>
+              </div>
             </div>
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-              Session
-            </p>
-            <p className="mt-1 text-sm text-[var(--color-text)]">
-              {report.session ? report.session.session_title : "Not linked to a session"}
-            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="size-8 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] flex items-center justify-center hover:text-[var(--color-text)] transition-colors flex-shrink-0"
+              aria-label="Close"
+            >
+              <i className="bi bi-x text-base"></i>
+            </button>
           </div>
         </div>
 
-        <div className="mt-5 border-t border-[var(--color-border)] pt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-            Description
-          </p>
-          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[var(--color-text-muted)]">
-            {report.description || "No description provided."}
-          </p>
+        {/* People cards */}
+        <div className="mx-4 mt-3 grid grid-cols-2 gap-2">
+          {[{ label: "Reporter", user: reporter, icon: "bi-flag-fill", iconColor: "text-amber-500" },
+            { label: "Reported User", user: reported, icon: "bi-person-x-fill", iconColor: "text-red-500" }
+          ].map(({ label, user, icon, iconColor }) => (
+            <div key={label} className="card bg-[var(--color-bg-elevated)] p-3 shadow-md">
+              <div className="flex items-center gap-1.5 mb-2">
+                <i className={`bi ${icon} text-xs ${iconColor}`}></i>
+                <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">{label}</p>
+              </div>
+              <p className="text-sm font-semibold text-[var(--color-text)] leading-tight">{user?.display_name || "Unknown"}</p>
+              <p className="text-xs text-[var(--color-text-muted)] truncate mt-0.5">{user?.email || "—"}</p>
+            </div>
+          ))}
         </div>
 
-        <div className="mt-5 border-t border-[var(--color-border)] pt-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="report-status" className="label">
-                Status
-              </label>
-                <select
-                  id="report-status"
-                  className="input h-9 py-1.5 text-sm"
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value)}
+        {/* Info grid */}
+        <div className="px-6 py-4 space-y-3">
+          {report.session && (
+            <div className="flex items-start gap-2">
+              <i className="bi bi-controller text-sm text-[var(--color-text-subtle)] mt-0.5"></i>
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)]">Linked Session</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateToSession(report.session.id)}
+                  className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-lime-hover)] flex items-center gap-1 group transition-colors"
                 >
-                {STATUSES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
+                  {report.session.session_title}
+                  <i className="bi bi-arrow-right text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                </button>
+              </div>
+            </div>
+          )}
+          {report.description && (
+            <div className="flex items-start gap-2">
+              <i className="bi bi-chat-left-text text-sm text-[var(--color-text-subtle)] mt-0.5"></i>
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)]">Description</p>
+                <p className="text-sm text-[var(--color-text-muted)] whitespace-pre-line leading-relaxed">{report.description}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Action section */}
+        <div className="px-6 pb-5 border-t border-[var(--color-border)] pt-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="report-status" className="label">Status</label>
+              <select
+                id="report-status"
+                className="input h-9 py-1.5 text-sm"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {STATUSES.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="report-notes" className="label">
-                Resolution notes
-              </label>
-                <textarea
-                  id="report-notes"
-                  rows={3}
-                  maxLength={2000}
-                  className="input resize-y"
-                  placeholder="Add notes about how this report was handled..."
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                />
+              <label htmlFor="report-notes" className="label">Resolution notes</label>
+              <textarea
+                id="report-notes"
+                rows={3}
+                maxLength={2000}
+                className="input resize-y"
+                placeholder="Add notes about how this report was handled..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
             </div>
           </div>
-        </div>
-
-        {error && <p className="mt-4 text-sm text-red-500">{error}</p>}
-
-        <div className="mt-6 flex justify-end gap-3">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={updating}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onSave(report.id, status, notes)}
-            disabled={updating}
-          >
-            {updating ? "Saving..." : "Save changes"}
-          </button>
+          {error && <p className="text-sm text-red-500">{error}</p>}
+          <div className="flex justify-end gap-3">
+            <button type="button" className="btn btn-ghost text-sm px-4 py-1.5" onClick={onClose} disabled={updating}>Cancel</button>
+            <button
+              type="button"
+              className="btn btn-primary text-sm px-4 py-1.5"
+              onClick={() => onSave(report.id, status, notes)}
+              disabled={updating}
+            >
+              {updating ? "Saving..." : "Save changes"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -197,6 +188,7 @@ function ReportModal({ report, onClose, onSave, updating, error }) {
 }
 
 export function ReportManagement() {
+  const navigate = useNavigate();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -241,6 +233,11 @@ export function ReportManagement() {
   const closeReportModal = () => {
     setSelectedReport(null);
     setSaveError("");
+  };
+
+  const handleNavigateToSession = (sessionId) => {
+    closeReportModal();
+    navigate(`/admin/sessions?highlight=${sessionId}`);
   };
 
   const saveReport = async (reportId, status, resolutionNotes) => {
@@ -476,6 +473,7 @@ export function ReportManagement() {
           report={selectedReport}
           onClose={closeReportModal}
           onSave={saveReport}
+          onNavigateToSession={handleNavigateToSession}
           updating={updating}
           error={saveError}
         />

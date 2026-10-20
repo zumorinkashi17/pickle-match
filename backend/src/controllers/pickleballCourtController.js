@@ -6,11 +6,10 @@ const {
   deleteCourt,
   getCourtStats,
 } = require("../services/pickleballCourtService");
-const { AppError } = require("../middleware/errorMiddleware");
 
 const create = async (req, res, next) => {
   try {
-    const court = await createCourt(req.body, req.user?.id);
+    const court = await createCourt(req.body);
     res.status(201).json({ success: true, message: "Court submitted for review", data: court });
   } catch (error) { next(error); }
 };
@@ -28,11 +27,7 @@ const list = async (req, res, next) => {
       page: req.query.page,
       limit: req.query.limit,
       search: req.query.search,
-      city: req.query.city,
-      state: req.query.state,
-      zip_code: req.query.zip_code,
-      country: req.query.country,
-      status: req.query.status || "active",
+      status: req.query.status,
       min_lat: req.query.min_lat,
       max_lat: req.query.max_lat,
       min_lng: req.query.min_lng,
@@ -40,10 +35,6 @@ const list = async (req, res, next) => {
       center_lat: req.query.center_lat,
       center_lng: req.query.center_lng,
       radius_miles: req.query.radius_miles,
-      surface_type: req.query.surface_type,
-      lighting: req.query.lighting,
-      indoor: req.query.indoor,
-      free_to_play: req.query.free_to_play,
       sort_by: req.query.sort_by,
       sort_order: req.query.sort_order,
     };
@@ -54,22 +45,22 @@ const list = async (req, res, next) => {
 
 const update = async (req, res, next) => {
   try {
-    const court = await updateCourt(req.params.id, req.body, req.user.id, req.user.role === "admin");
+    const court = await updateCourt(req.params.id, req.body, req.user.role === "admin");
     res.json({ success: true, message: "Court updated", data: court });
   } catch (error) { next(error); }
 };
 
 const remove = async (req, res, next) => {
   try {
-    const result = await deleteCourt(req.params.id, req.user.id, req.user.role === "admin");
+    const result = await deleteCourt(req.params.id);
     res.json({ success: true, ...result });
   } catch (error) { next(error); }
 };
 
 const stats = async (req, res, next) => {
   try {
-    const stats = await getCourtStats();
-    res.json({ success: true, data: stats });
+    const courtStats = await getCourtStats();
+    res.json({ success: true, data: courtStats });
   } catch (error) { next(error); }
 };
 

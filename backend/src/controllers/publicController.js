@@ -55,7 +55,7 @@ const getPublicStats = async (req, res, next) => {
       where: { status: "active" },
       limit: FEATURED_COURT_LIMIT,
       order: [["created_at", "DESC"]],
-      attributes: ["id", "name", "address", "city", "state", "latitude", "longitude", "surface_type", "indoor", "lighting"],
+      attributes: ["id", "name", "address", "latitude", "longitude"],
     });
 
     res.json({
