@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "PickleMatch",
+    "slug": "pickle-match",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/pickle-match.png",
+    "scheme": "picklematch",
+    "backgroundColor": "#0f172a",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.junjosephp.picklematch"
+    },
+    "android": {
+      "package": "com.junjosephp.picklematch",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/pickle-match.png",
+        "backgroundColor": "#0f172a"
+      },
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/pickle-match.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0f172a",
+          "image": "./assets/pickle-match.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "owner": "junjosephps-team",
+    "extra": {
+      "eas": {
+        "projectId": "a1a079cd-2c34-47a9-aa76-e47a4896d5b4"
+      }
+    }
+  }
+}
