@@ -50,5 +50,5 @@ coverage/
 .temp/
 
 # Uploads
-uploads/
-backend/uploads/
+#uploads/
+#backend/uploads/
