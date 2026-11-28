@@ -20,27 +20,13 @@ import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "../context/AuthContext";
 import { imageUrl } from "../api";
 import { PHILIPPINE_REGIONS } from "../data/philippineCities";
-
-const TOP_INSET =
-  Platform.OS === "android" ? (StatusBar.currentHeight || 28) + 10 : 54;
-
-const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  mutedBg: "#f1f5f9",
-  border: "#e2e8f0",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textSubtle: "#94a3b8",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "#f7fee7",
-  danger: "#dc2626",
-  dangerBg: "#fef2f2",
-  dangerBorder: "#fecaca",
-};
+import { AmbientWash } from "../components/AmbientHeader";
+import {
+  FINOVA,
+  FONT,
+  TOP_INSET,
+  CARD_SHADOW,
+} from "../theme/finovaTheme";
 
 const SKILL_LEVELS = [
   { value: "beginner", label: "Beginner" },
@@ -74,31 +60,43 @@ function CityPickerModal({ visible, value, onSelect, onClose }) {
     >
       <View style={styles.modalBackdrop}>
         <View style={styles.pickerSheet}>
+          <View style={styles.sheetHandle} />
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Select Your City</Text>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              <Ionicons name="close" size={22} color={FINOVA.textMuted} />
             </TouchableOpacity>
           </View>
 
           <View style={styles.searchWrap}>
-            <Ionicons name="search-outline" size={18} color={COLORS.textSubtle} />
+            <Ionicons
+              name="search-outline"
+              size={17}
+              color={FINOVA.textSubtle}
+            />
             <TextInput
               style={styles.searchInput}
               placeholder="Search city..."
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={search}
               onChangeText={setSearch}
               autoCorrect={false}
             />
             {search.length > 0 && (
               <TouchableOpacity onPress={() => setSearch("")}>
-                <Ionicons name="close-circle" size={18} color={COLORS.textSubtle} />
+                <Ionicons
+                  name="close-circle"
+                  size={17}
+                  color={FINOVA.textSubtle}
+                />
               </TouchableOpacity>
             )}
           </View>
 
-          <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.pickerList}
+            keyboardShouldPersistTaps="handled"
+          >
             {filteredRegions.map((r) => (
               <View key={r.region}>
                 <Text style={styles.regionHeader}>{r.region}</Text>
@@ -126,7 +124,11 @@ function CityPickerModal({ visible, value, onSelect, onClose }) {
                         {c}
                       </Text>
                       {selected && (
-                        <Ionicons name="checkmark" size={18} color={COLORS.limeHover} />
+                        <Ionicons
+                          name="checkmark"
+                          size={18}
+                          color={FINOVA.greenDeep}
+                        />
                       )}
                     </TouchableOpacity>
                   );
@@ -193,8 +195,10 @@ export default function OnboardingScreen() {
     const errs = {};
     const trimmed = displayName.trim();
     if (!trimmed) errs.display_name = "Full name is required";
-    else if (trimmed.length < 2) errs.display_name = "Name must be at least 2 characters";
-    else if (trimmed.length > 100) errs.display_name = "Name must be less than 100 characters";
+    else if (trimmed.length < 2)
+      errs.display_name = "Name must be at least 2 characters";
+    else if (trimmed.length > 100)
+      errs.display_name = "Name must be less than 100 characters";
 
     if (!skillLevel) errs.skill_level = "Please select your skill level";
     if (!generalLocation) errs.general_location = "Please select your city";
@@ -227,26 +231,13 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.dark} />
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
 
-      {/* Dark Header */}
-      <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.stepPill}>
-            <Ionicons name="sparkles" size={12} color={COLORS.lime} />
-            <Text style={styles.stepPillText}>PROFILE SETUP</Text>
-          </View>
-          <TouchableOpacity onPress={logout} hitSlop={8}>
-            <Text style={styles.logoutLink}>Log Out</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.headerTitle}>Set up your player profile</Text>
-        <Text style={styles.headerSubtitle}>
-          Let others get to know you and match you with the right games around the
-          Philippines.
-        </Text>
-      </View>
+      <AmbientWash height={330} />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -257,12 +248,39 @@ export default function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* Top Header */}
+          <View style={styles.header}>
+            <View style={styles.headerTopRow}>
+              <View style={styles.stepPill}>
+                <View style={styles.stepDot} />
+                <Text style={styles.stepPillText}>PROFILE SETUP</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.logoutBtn}
+                onPress={logout}
+                hitSlop={8}
+              >
+                <Text style={styles.logoutLink}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.headerTitle}>Set up your player profile</Text>
+            <Text style={styles.headerSubtitle}>
+              Let others get to know you and match you with the right games
+              around the Philippines.
+            </Text>
+          </View>
+
           {error ? (
             <View style={styles.errorBanner}>
-              <Ionicons name="alert-circle-outline" size={18} color={COLORS.danger} />
+              <Ionicons
+                name="alert-circle-outline"
+                size={18}
+                color={FINOVA.danger}
+              />
               <Text style={styles.errorBannerText}>{error}</Text>
               <TouchableOpacity onPress={() => setError("")} hitSlop={8}>
-                <Ionicons name="close" size={18} color={COLORS.danger} />
+                <Ionicons name="close" size={18} color={FINOVA.danger} />
               </TouchableOpacity>
             </View>
           ) : null}
@@ -279,11 +297,15 @@ export default function OnboardingScreen() {
                   <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
                 ) : (
                   <View style={styles.avatarFallback}>
-                    <Ionicons name="person" size={44} color={COLORS.textSubtle} />
+                    <Ionicons
+                      name="person"
+                      size={40}
+                      color={FINOVA.textSubtle}
+                    />
                   </View>
                 )}
                 <View style={styles.avatarBadge}>
-                  <Ionicons name="camera" size={15} color={COLORS.dark} />
+                  <Ionicons name="camera" size={14} color="#FFFFFF" />
                 </View>
               </TouchableOpacity>
               <Text style={styles.avatarHint}>
@@ -296,12 +318,12 @@ export default function OnboardingScreen() {
             {/* Full Name */}
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>
-                Full Name <Text style={{ color: COLORS.danger }}>*</Text>
+                Full Name <Text style={{ color: FINOVA.danger }}>*</Text>
               </Text>
               <TextInput
                 style={[styles.input, errors.display_name && styles.inputError]}
                 placeholder="Juan Dela Cruz"
-                placeholderTextColor={COLORS.textSubtle}
+                placeholderTextColor={FINOVA.textSubtle}
                 value={displayName}
                 onChangeText={(t) => {
                   setDisplayName(t);
@@ -316,7 +338,7 @@ export default function OnboardingScreen() {
             {/* Skill Level */}
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>
-                Skill Level <Text style={{ color: COLORS.danger }}>*</Text>
+                Skill Level <Text style={{ color: FINOVA.danger }}>*</Text>
               </Text>
               <View style={styles.chipGrid}>
                 {SKILL_LEVELS.map((level) => {
@@ -353,7 +375,7 @@ export default function OnboardingScreen() {
             {/* City */}
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>
-                City <Text style={{ color: COLORS.danger }}>*</Text>
+                City <Text style={{ color: FINOVA.danger }}>*</Text>
               </Text>
               <TouchableOpacity
                 style={[
@@ -365,12 +387,18 @@ export default function OnboardingScreen() {
               >
                 <Text
                   style={
-                    generalLocation ? styles.selectText : styles.selectPlaceholder
+                    generalLocation
+                      ? styles.selectText
+                      : styles.selectPlaceholder
                   }
                 >
                   {generalLocation || "Select your city"}
                 </Text>
-                <Ionicons name="chevron-down" size={18} color={COLORS.textSubtle} />
+                <Ionicons
+                  name="chevron-down"
+                  size={17}
+                  color={FINOVA.textSubtle}
+                />
               </TouchableOpacity>
               <FieldError message={errors.general_location} />
               <Text style={styles.helperText}>
@@ -386,7 +414,7 @@ export default function OnboardingScreen() {
               activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator size="small" color={COLORS.dark} />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <Text style={styles.primaryBtnText}>Complete Setup</Text>
               )}
@@ -411,188 +439,273 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
+  container: { flex: 1, backgroundColor: FINOVA.canvas },
+  scrollContent: {
+    paddingTop: TOP_INSET + 4,
+    paddingHorizontal: 18,
+    paddingBottom: 40,
+  },
   header: {
-    backgroundColor: COLORS.dark,
-    paddingTop: TOP_INSET,
-    paddingHorizontal: 20,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    marginBottom: 18,
   },
   headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 14,
   },
   stepPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(132, 204, 22, 0.16)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: 6,
+    backgroundColor: FINOVA.glass,
+    borderWidth: 1,
+    borderColor: FINOVA.glassBorder,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
   },
-  stepPillText: {
-    color: COLORS.lime,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
+  stepDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: FINOVA.lime,
   },
-  logoutLink: { color: "#94a3b8", fontSize: 13, fontWeight: "600" },
-  headerTitle: { color: "#ffffff", fontSize: 22, fontWeight: "800" },
+  stepPillText: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 10,
+    letterSpacing: 0.7,
+  },
+  logoutBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: FINOVA.glass,
+    borderWidth: 1,
+    borderColor: FINOVA.glassBorder,
+  },
+  logoutLink: {
+    fontFamily: FONT.medium,
+    color: "#FFFFFF",
+    fontSize: 12,
+  },
+  headerTitle: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 24,
+    letterSpacing: -0.6,
+  },
   headerSubtitle: {
-    color: "#94a3b8",
+    fontFamily: FONT.regular,
+    color: "rgba(255, 255, 255, 0.84)",
     fontSize: 13,
     lineHeight: 19,
     marginTop: 5,
   },
-  scrollContent: { padding: 16, paddingBottom: 40 },
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.dangerBg,
-    borderColor: COLORS.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
+    borderColor: FINOVA.dangerBorder,
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 16,
+    padding: 13,
     marginBottom: 14,
   },
   errorBannerText: {
     flex: 1,
+    fontFamily: FONT.medium,
     fontSize: 13,
-    color: COLORS.danger,
-    fontWeight: "500",
+    color: FINOVA.danger,
   },
   card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 18,
+    backgroundColor: FINOVA.card,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 20,
+    borderColor: FINOVA.border,
+    padding: 22,
+    ...CARD_SHADOW,
   },
   avatarSection: { alignItems: "center", marginBottom: 22 },
   avatarButton: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    borderWidth: 2.5,
-    borderColor: COLORS.lime,
-    backgroundColor: COLORS.mutedBg,
+    width: 102,
+    height: 102,
+    borderRadius: 51,
+    borderWidth: 1.5,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.surfaceMuted,
     position: "relative",
   },
-  avatarImg: { width: "100%", height: "100%", borderRadius: 54 },
+  avatarImg: { width: "100%", height: "100%", borderRadius: 51 },
   avatarFallback: { flex: 1, alignItems: "center", justifyContent: "center" },
   avatarBadge: {
     position: "absolute",
     right: 0,
     bottom: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.lime,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: FINOVA.obsidian,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2.5,
-    borderColor: COLORS.card,
+    borderColor: FINOVA.card,
   },
-  avatarHint: { marginTop: 10, fontSize: 12, color: COLORS.textMuted },
+  avatarHint: {
+    marginTop: 10,
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+  },
   fieldGroup: { marginBottom: 18 },
-  label: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginBottom: 7 },
+  label: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+    marginBottom: 7,
+  },
   input: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
+    borderColor: FINOVA.borderStrong,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
-    color: COLORS.text,
-    backgroundColor: COLORS.card,
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  inputError: { borderColor: COLORS.danger },
+  inputError: { borderColor: FINOVA.danger },
   selectButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  selectText: { fontSize: 15, color: COLORS.text },
-  selectPlaceholder: { fontSize: 15, color: COLORS.textSubtle },
+  selectText: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  selectPlaceholder: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.textSubtle,
+  },
   chipGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   skillChip: {
     width: "48%",
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.card,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.card,
     alignItems: "center",
   },
   skillChipSelected: {
-    borderColor: COLORS.lime,
-    backgroundColor: COLORS.limeBg,
+    borderColor: FINOVA.obsidian,
+    backgroundColor: FINOVA.obsidian,
   },
-  skillChipText: { fontSize: 14, fontWeight: "500", color: COLORS.textMuted },
-  skillChipTextSelected: { color: COLORS.limeHover, fontWeight: "700" },
-  fieldError: { marginTop: 5, fontSize: 12, color: COLORS.danger },
-  helperText: { marginTop: 6, fontSize: 12, color: COLORS.textSubtle },
+  skillChipText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+  },
+  skillChipTextSelected: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+  },
+  fieldError: {
+    marginTop: 5,
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.danger,
+  },
+  helperText: {
+    marginTop: 6,
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
   primaryBtn: {
-    backgroundColor: COLORS.lime,
-    paddingVertical: 15,
-    borderRadius: 12,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 16,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
   },
-  btnDisabled: { opacity: 0.65 },
-  primaryBtnText: { fontSize: 16, fontWeight: "800", color: COLORS.dark },
+  btnDisabled: { opacity: 0.6 },
+  primaryBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(19, 21, 20, 0.45)",
     justifyContent: "flex-end",
   },
   pickerSheet: {
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: "75%",
+    backgroundColor: FINOVA.card,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    maxHeight: "78%",
+    paddingTop: 12,
     paddingBottom: 24,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: FINOVA.surfaceSubtle,
+    alignSelf: "center",
+    marginBottom: 10,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: FINOVA.border,
   },
-  modalTitle: { fontSize: 16, fontWeight: "700", color: COLORS.text },
+  modalTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+    letterSpacing: -0.3,
+  },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     margin: 14,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  searchInput: { flex: 1, fontSize: 14, color: COLORS.text },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
   pickerList: { maxHeight: 380 },
   regionHeader: {
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     paddingHorizontal: 18,
     paddingVertical: 8,
+    fontFamily: FONT.semibold,
     fontSize: 11,
-    fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
-    color: COLORS.textSubtle,
+    letterSpacing: 0.6,
+    color: FINOVA.textSubtle,
   },
   cityOption: {
     flexDirection: "row",
@@ -601,15 +714,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.bg,
+    borderBottomColor: FINOVA.border,
   },
-  cityOptionSelected: { backgroundColor: COLORS.limeBg },
-  cityOptionText: { fontSize: 14, color: COLORS.text },
-  cityOptionTextSelected: { fontWeight: "700", color: COLORS.limeHover },
+  cityOptionSelected: { backgroundColor: FINOVA.greenSoft },
+  cityOptionText: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  cityOptionTextSelected: {
+    fontFamily: FONT.semibold,
+    color: FINOVA.greenDeep,
+  },
   emptySearchText: {
     padding: 20,
     textAlign: "center",
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
   },
 });

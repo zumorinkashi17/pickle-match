@@ -21,29 +21,14 @@ import { useAuth } from "../context/AuthContext";
 import { imageUrl, userApi } from "../api";
 import { useRealtime } from "../hooks/useRealtime";
 import { PHILIPPINE_REGIONS } from "../data/philippineCities";
-
-const TOP_INSET =
-  Platform.OS === "android" ? (StatusBar.currentHeight || 28) + 10 : 54;
-
-const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  mutedBg: "#f1f5f9",
-  border: "#e2e8f0",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textSubtle: "#94a3b8",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "#f7fee7",
-  danger: "#dc2626",
-  dangerBg: "#fef2f2",
-  dangerBorder: "#fecaca",
-  star: "#f59e0b",
-};
+import { AmbientWash } from "../components/AmbientHeader";
+import {
+  FINOVA,
+  FONT,
+  TOP_INSET,
+  TAB_BAR_OFFSET,
+  CARD_SHADOW,
+} from "../theme/finovaTheme";
 
 const SKILL_LEVELS = [
   { value: "", label: "Not specified" },
@@ -54,16 +39,18 @@ const SKILL_LEVELS = [
 ];
 
 const TABS = [
-  { key: "profile", label: "Profile", icon: "person-outline" },
-  { key: "reviews", label: "Reviews", icon: "star-outline" },
-  { key: "password", label: "Password", icon: "lock-closed-outline" },
+  { key: "profile", label: "Profile" },
+  { key: "reviews", label: "Reviews" },
+  { key: "password", label: "Security" },
 ];
 
 function SectionCard({ icon, title, children }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Ionicons name={icon} size={18} color={COLORS.limeHover} />
+        <View style={styles.cardHeaderIcon}>
+          <Ionicons name={icon} size={15} color={FINOVA.obsidian} />
+        </View>
         <Text style={styles.cardTitle}>{title}</Text>
       </View>
       <View style={styles.cardBody}>{children}</View>
@@ -71,7 +58,7 @@ function SectionCard({ icon, title, children }) {
   );
 }
 
-function RatingStars({ rating = 0, size = 16 }) {
+function RatingStars({ rating = 0, size = 15 }) {
   const numeric = Number(rating) || 0;
   return (
     <View style={styles.starsRow}>
@@ -87,7 +74,7 @@ function RatingStars({ rating = 0, size = 16 }) {
             key={star}
             name={iconName}
             size={size}
-            color={numeric >= star - 0.5 ? COLORS.star : COLORS.borderStrong}
+            color={numeric >= star - 0.5 ? FINOVA.star : FINOVA.surfaceSubtle}
           />
         );
       })}
@@ -113,13 +100,13 @@ function Feedback({ type, text, onDismiss }) {
       <Ionicons
         name={isError ? "alert-circle-outline" : "checkmark-circle-outline"}
         size={18}
-        color={isError ? COLORS.danger : COLORS.limeHover}
+        color={isError ? FINOVA.danger : FINOVA.greenDeep}
         style={{ marginTop: 1 }}
       />
       <Text
         style={[
           styles.feedbackText,
-          { color: isError ? COLORS.danger : COLORS.limeHover },
+          { color: isError ? FINOVA.danger : FINOVA.greenDeep },
         ]}
       >
         {text}
@@ -128,7 +115,7 @@ function Feedback({ type, text, onDismiss }) {
         <Ionicons
           name="close"
           size={18}
-          color={isError ? COLORS.danger : COLORS.limeHover}
+          color={isError ? FINOVA.danger : FINOVA.greenDeep}
         />
       </TouchableOpacity>
     </View>
@@ -155,23 +142,24 @@ function CityPickerModal({ visible, value, onSelect, onClose }) {
     >
       <View style={styles.modalBackdrop}>
         <View style={styles.pickerSheet}>
+          <View style={styles.sheetHandle} />
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Select City</Text>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              <Ionicons name="close" size={22} color={FINOVA.textMuted} />
             </TouchableOpacity>
           </View>
 
           <View style={styles.searchWrap}>
             <Ionicons
               name="search-outline"
-              size={18}
-              color={COLORS.textSubtle}
+              size={17}
+              color={FINOVA.textSubtle}
             />
             <TextInput
               style={styles.searchInput}
               placeholder="Search city..."
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={search}
               onChangeText={setSearch}
               autoCorrect={false}
@@ -180,14 +168,17 @@ function CityPickerModal({ visible, value, onSelect, onClose }) {
               <TouchableOpacity onPress={() => setSearch("")}>
                 <Ionicons
                   name="close-circle"
-                  size={18}
-                  color={COLORS.textSubtle}
+                  size={17}
+                  color={FINOVA.textSubtle}
                 />
               </TouchableOpacity>
             )}
           </View>
 
-          <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.pickerList}
+            keyboardShouldPersistTaps="handled"
+          >
             {filteredRegions.map((r) => (
               <View key={r.region}>
                 <Text style={styles.regionHeader}>{r.region}</Text>
@@ -218,7 +209,7 @@ function CityPickerModal({ visible, value, onSelect, onClose }) {
                         <Ionicons
                           name="checkmark"
                           size={18}
-                          color={COLORS.limeHover}
+                          color={FINOVA.greenDeep}
                         />
                       )}
                     </TouchableOpacity>
@@ -252,12 +243,12 @@ function PasswordStrengthMeter({ password }) {
 
   const config =
     strength < 30
-      ? { label: "Weak", color: "#ef4444" }
+      ? { label: "Weak", color: FINOVA.danger }
       : strength < 60
-        ? { label: "Fair", color: "#f59e0b" }
+        ? { label: "Fair", color: FINOVA.amber }
         : strength < 85
-          ? { label: "Good", color: "#06b6d4" }
-          : { label: "Strong", color: "#84cc16" };
+          ? { label: "Good", color: "#0891B2" }
+          : { label: "Strong", color: FINOVA.greenPrimary };
 
   const thresholds = [0, 30, 60, 85];
 
@@ -271,7 +262,7 @@ function PasswordStrengthMeter({ password }) {
               styles.strengthBar,
               {
                 backgroundColor:
-                  strength > threshold ? config.color : COLORS.mutedBg,
+                  strength > threshold ? config.color : FINOVA.surfaceMuted,
               },
             ]}
           />
@@ -312,9 +303,7 @@ function PasswordRequirements({ password }) {
               req.met ? styles.reqBoxMet : styles.reqBoxUnmet,
             ]}
           >
-            {req.met && (
-              <Ionicons name="checkmark" size={11} color={COLORS.dark} />
-            )}
+            {req.met && <Ionicons name="checkmark" size={11} color="#FFFFFF" />}
           </View>
           <Text
             style={[
@@ -345,14 +334,18 @@ function PasswordField({
       <Text style={styles.label}>{label}</Text>
       <View style={styles.passwordInputWrap}>
         <TextInput
-          style={[styles.input, styles.passwordInput, error && styles.inputError]}
+          style={[
+            styles.input,
+            styles.passwordInput,
+            error && styles.inputError,
+          ]}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={!show}
           autoCapitalize="none"
           autoCorrect={false}
           placeholder={placeholder || "••••••••"}
-          placeholderTextColor={COLORS.textSubtle}
+          placeholderTextColor={FINOVA.textSubtle}
         />
         <TouchableOpacity
           onPress={onToggle}
@@ -361,8 +354,8 @@ function PasswordField({
         >
           <Ionicons
             name={show ? "eye-off-outline" : "eye-outline"}
-            size={20}
-            color={COLORS.textSubtle}
+            size={19}
+            color={FINOVA.textSubtle}
           />
         </TouchableOpacity>
       </View>
@@ -396,21 +389,24 @@ function ReviewModal({ review, onClose }) {
           <View style={styles.reviewModalHeader}>
             <View style={styles.reviewerRow}>
               {image ? (
-                <Image source={{ uri: image }} style={styles.reviewerAvatarLg} />
+                <Image
+                  source={{ uri: image }}
+                  style={styles.reviewerAvatarLg}
+                />
               ) : (
                 <View style={styles.reviewerAvatarFallbackLg}>
-                  <Ionicons name="person" size={18} color={COLORS.textSubtle} />
+                  <Ionicons name="person" size={18} color={FINOVA.textSubtle} />
                 </View>
               )}
               <View style={{ flex: 1 }}>
                 <Text style={styles.reviewerName} numberOfLines={1}>
                   {review?.reviewer?.display_name || "Player"}
                 </Text>
-                <RatingStars rating={review?.rating} size={15} />
+                <RatingStars rating={review?.rating} size={14} />
               </View>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={22} color={COLORS.textSubtle} />
+              <Ionicons name="close" size={22} color={FINOVA.textSubtle} />
             </TouchableOpacity>
           </View>
 
@@ -452,10 +448,8 @@ export default function ProfileScreen() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Avatar state
   const [avatarUploading, setAvatarUploading] = useState(false);
 
-  // Profile form state
   const [displayName, setDisplayName] = useState(user?.display_name || "");
   const [generalLocation, setGeneralLocation] = useState(
     user?.general_location || ""
@@ -465,7 +459,6 @@ export default function ProfileScreen() {
   const [profileErrors, setProfileErrors] = useState({});
   const [cityPickerVisible, setCityPickerVisible] = useState(false);
 
-  // Password form state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -476,7 +469,6 @@ export default function ProfileScreen() {
     confirm: false,
   });
 
-  // Reviews state
   const [reviews, setReviews] = useState(null);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState("");
@@ -706,28 +698,14 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.dark} />
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
 
-      {/* Dark Header (Matches CreateSessionScreen) */}
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>Profile Settings</Text>
-            <Text style={styles.headerSubtitle}>
-              Manage your player profile and account security.
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.logoutBtn}
-            onPress={handleLogout}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="log-out-outline" size={16} color="#fca5a5" />
-            <Text style={styles.logoutBtnText}>Log Out</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      {/* Seamless Botanical Green Wash */}
+      <AmbientWash height={320} />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -738,6 +716,24 @@ export default function ProfileScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* Finova Top Bar */}
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle}>Profile</Text>
+              <Text style={styles.headerSubtitle}>
+                Player identity and account settings
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.glassCircleBtn}
+              onPress={handleLogout}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="log-out-outline" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
           <Feedback type="error" text={error} onDismiss={() => setError("")} />
           <Feedback
             type="success"
@@ -745,8 +741,8 @@ export default function ProfileScreen() {
             onDismiss={() => setSuccess("")}
           />
 
-          {/* Player Card */}
-          <SectionCard icon="person-circle-outline" title="Player Identity">
+          {/* Elevated Finova-Style Player Card */}
+          <View style={styles.identityCard}>
             <View style={styles.identityRow}>
               <TouchableOpacity
                 onPress={handleAvatarPick}
@@ -758,14 +754,18 @@ export default function ProfileScreen() {
                   <Image source={{ uri: avatarSrc }} style={styles.avatarImg} />
                 ) : (
                   <View style={styles.avatarFallback}>
-                    <Ionicons name="person" size={32} color={COLORS.textSubtle} />
+                    <Ionicons
+                      name="person"
+                      size={28}
+                      color={FINOVA.textSubtle}
+                    />
                   </View>
                 )}
                 <View style={styles.avatarBadge}>
                   {avatarUploading ? (
-                    <ActivityIndicator size="small" color={COLORS.dark} />
+                    <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
-                    <Ionicons name="camera" size={13} color={COLORS.dark} />
+                    <Ionicons name="camera" size={12} color="#FFFFFF" />
                   )}
                 </View>
               </TouchableOpacity>
@@ -781,23 +781,13 @@ export default function ProfileScreen() {
                 {(skillLabel || user?.general_location) && (
                   <View style={styles.tagsRow}>
                     {skillLabel && (
-                      <View style={styles.tag}>
-                        <Ionicons
-                          name="trophy-outline"
-                          size={12}
-                          color={COLORS.limeHover}
-                        />
-                        <Text style={styles.tagText}>{skillLabel}</Text>
+                      <View style={styles.tagGreen}>
+                        <Text style={styles.tagGreenText}>{skillLabel}</Text>
                       </View>
                     )}
                     {user?.general_location && (
-                      <View style={styles.tag}>
-                        <Ionicons
-                          name="location-outline"
-                          size={12}
-                          color={COLORS.limeHover}
-                        />
-                        <Text style={styles.tagText}>
+                      <View style={styles.tagMuted}>
+                        <Text style={styles.tagMutedText}>
                           {user.general_location}
                         </Text>
                       </View>
@@ -807,22 +797,26 @@ export default function ProfileScreen() {
               </View>
             </View>
 
+            {/* Finova-style Thin Progress Strip */}
             <View style={styles.dividerSection}>
               <View style={styles.completenessHeader}>
                 <Text style={styles.completenessLabel}>
-                  Profile completeness · {completionPct}%
+                  Profile completeness
                 </Text>
-                <Text style={styles.memberSinceText}>Since {memberSince}</Text>
+                <Text style={styles.completenessPct}>{completionPct}%</Text>
               </View>
               <View style={styles.progressTrack}>
                 <View
                   style={[styles.progressFill, { width: `${completionPct}%` }]}
                 />
               </View>
+              <Text style={styles.memberSinceText}>
+                Member since {memberSince}
+              </Text>
             </View>
-          </SectionCard>
+          </View>
 
-          {/* Segmented Tab Bar */}
+          {/* Pill Segmented Tab Switcher */}
           <View style={styles.tabBar}>
             {TABS.map((tab) => {
               const isActive = activeTab === tab.key;
@@ -833,11 +827,6 @@ export default function ProfileScreen() {
                   onPress={() => setActiveTab(tab.key)}
                   activeOpacity={0.85}
                 >
-                  <Ionicons
-                    name={tab.icon}
-                    size={15}
-                    color={isActive ? COLORS.text : COLORS.textMuted}
-                  />
                   <Text
                     style={[
                       styles.tabPillText,
@@ -856,7 +845,7 @@ export default function ProfileScreen() {
             <SectionCard icon="create-outline" title="Public Profile">
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>
-                  Display Name <Text style={{ color: COLORS.danger }}>*</Text>
+                  Display Name <Text style={{ color: FINOVA.danger }}>*</Text>
                 </Text>
                 <TextInput
                   style={[
@@ -871,7 +860,7 @@ export default function ProfileScreen() {
                     }
                   }}
                   placeholder="Your name"
-                  placeholderTextColor={COLORS.textSubtle}
+                  placeholderTextColor={FINOVA.textSubtle}
                 />
                 <FieldError message={profileErrors.display_name} />
               </View>
@@ -897,8 +886,8 @@ export default function ProfileScreen() {
                   </Text>
                   <Ionicons
                     name="chevron-down"
-                    size={18}
-                    color={COLORS.textSubtle}
+                    size={17}
+                    color={FINOVA.textSubtle}
                   />
                 </TouchableOpacity>
                 <FieldError message={profileErrors.general_location} />
@@ -948,7 +937,7 @@ export default function ProfileScreen() {
                     }
                   }}
                   placeholder="Tell others about yourself..."
-                  placeholderTextColor={COLORS.textSubtle}
+                  placeholderTextColor={FINOVA.textSubtle}
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
@@ -963,7 +952,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
               >
                 {loading ? (
-                  <ActivityIndicator size="small" color={COLORS.dark} />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.primaryBtnText}>Save Changes</Text>
                 )}
@@ -975,7 +964,7 @@ export default function ProfileScreen() {
             <SectionCard icon="star-outline" title="Your Reviews">
               {reviewsLoading ? (
                 <View style={styles.centeredBox}>
-                  <ActivityIndicator size="small" color={COLORS.lime} />
+                  <ActivityIndicator size="small" color={FINOVA.greenPrimary} />
                   <Text style={styles.mutedText}>Loading reviews...</Text>
                 </View>
               ) : reviewsError ? (
@@ -987,7 +976,7 @@ export default function ProfileScreen() {
                       <Text style={styles.ratingBigNumber}>
                         {parseFloat(reviews.average_rating).toFixed(1)}
                       </Text>
-                      <RatingStars rating={reviews.average_rating} size={15} />
+                      <RatingStars rating={reviews.average_rating} size={14} />
                     </View>
                     <Text style={styles.ratingCountText}>
                       Based on {reviews.total_reviews} review
@@ -1016,7 +1005,7 @@ export default function ProfileScreen() {
                             <Ionicons
                               name="person"
                               size={16}
-                              color={COLORS.textSubtle}
+                              color={FINOVA.textSubtle}
                             />
                           </View>
                         )}
@@ -1111,7 +1100,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
               >
                 {loading ? (
-                  <ActivityIndicator size="small" color={COLORS.dark} />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.primaryBtnText}>Change Password</Text>
                 )}
@@ -1142,223 +1131,322 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    backgroundColor: COLORS.dark,
-    paddingTop: TOP_INSET,
+  container: { flex: 1, backgroundColor: FINOVA.canvas },
+  scrollContent: {
+    paddingTop: TOP_INSET + 4,
     paddingHorizontal: 18,
-    paddingBottom: 18,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingBottom: TAB_BAR_OFFSET + 16,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+    marginBottom: 18,
   },
-  headerTitle: { color: "#ffffff", fontSize: 22, fontWeight: "800" },
-  headerSubtitle: { color: "#94a3b8", fontSize: 13, marginTop: 3 },
-  logoutBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: "rgba(239, 68, 68, 0.14)",
+  headerTitle: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 24,
+    letterSpacing: -0.6,
+  },
+  headerSubtitle: {
+    fontFamily: FONT.regular,
+    color: "rgba(255, 255, 255, 0.84)",
+    fontSize: 13,
+    marginTop: 2,
+  },
+  glassCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: FINOVA.glass,
     borderWidth: 1,
-    borderColor: "rgba(248, 113, 113, 0.35)",
+    borderColor: FINOVA.glassBorder,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  logoutBtnText: { color: "#fca5a5", fontSize: 13, fontWeight: "600" },
-  scrollContent: { padding: 16, paddingBottom: 40 },
   feedback: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     marginBottom: 14,
   },
   feedbackError: {
-    backgroundColor: COLORS.dangerBg,
-    borderColor: COLORS.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
+    borderColor: FINOVA.dangerBorder,
   },
   feedbackSuccess: {
-    backgroundColor: COLORS.limeBg,
-    borderColor: COLORS.lime,
+    backgroundColor: FINOVA.greenSoft,
+    borderColor: "rgba(95, 152, 72, 0.35)",
   },
-  feedbackText: { flex: 1, fontSize: 13, fontWeight: "500" },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+  feedbackText: {
+    flex: 1,
+    fontFamily: FONT.medium,
+    fontSize: 13,
+  },
+
+  // Elevated Player Identity Card
+  identityCard: {
+    backgroundColor: FINOVA.card,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 14,
-    overflow: "hidden",
+    borderColor: FINOVA.border,
+    padding: 18,
+    marginBottom: 16,
+    ...CARD_SHADOW,
   },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  cardTitle: { fontSize: 14, fontWeight: "700", color: COLORS.text },
-  cardBody: { padding: 16 },
   identityRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
   },
   avatarButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 2,
-    borderColor: COLORS.lime,
-    backgroundColor: COLORS.mutedBg,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1.5,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.surfaceMuted,
     position: "relative",
   },
-  avatarImg: { width: "100%", height: "100%", borderRadius: 36 },
+  avatarImg: { width: "100%", height: "100%", borderRadius: 34 },
   avatarFallback: { flex: 1, alignItems: "center", justifyContent: "center" },
   avatarBadge: {
     position: "absolute",
     right: -2,
     bottom: -2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.lime,
+    width: 25,
+    height: 25,
+    borderRadius: 12.5,
+    backgroundColor: FINOVA.obsidian,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: COLORS.card,
+    borderColor: FINOVA.card,
   },
-  userName: { fontSize: 17, fontWeight: "700", color: COLORS.text },
-  userEmail: { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
-  tagsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: COLORS.limeBg,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+  userName: {
+    fontFamily: FONT.semibold,
+    fontSize: 18,
+    color: FINOVA.text,
+    letterSpacing: -0.35,
+  },
+  userEmail: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+    marginTop: 2,
+  },
+  tagsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 9 },
+  tagGreen: {
+    backgroundColor: FINOVA.greenSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
     borderRadius: 999,
   },
-  tagText: { fontSize: 11, fontWeight: "600", color: COLORS.limeHover },
+  tagGreenText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.greenDeep,
+  },
+  tagMuted: {
+    backgroundColor: FINOVA.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  tagMutedText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.textSecondary,
+  },
   dividerSection: {
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
   completenessHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 7,
   },
   completenessLabel: {
+    fontFamily: FONT.medium,
     fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.text,
+    color: FINOVA.textSecondary,
   },
-  memberSinceText: { fontSize: 12, color: COLORS.textMuted },
+  completenessPct: {
+    fontFamily: FONT.semibold,
+    fontSize: 12,
+    color: FINOVA.text,
+    fontVariant: ["tabular-nums"],
+  },
   progressTrack: {
-    height: 6,
+    height: 4,
     borderRadius: 999,
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
     borderRadius: 999,
-    backgroundColor: COLORS.lime,
+    backgroundColor: FINOVA.greenPrimary,
   },
+  memberSinceText: {
+    fontFamily: FONT.regular,
+    fontSize: 11,
+    color: FINOVA.textSubtle,
+    marginTop: 8,
+  },
+
+  // Pill Tab Switcher
   tabBar: {
     flexDirection: "row",
-    backgroundColor: COLORS.mutedBg,
-    borderRadius: 14,
+    backgroundColor: FINOVA.card,
+    borderRadius: 999,
     padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     marginBottom: 14,
+    ...CARD_SHADOW,
   },
   tabPill: {
     flex: 1,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 999,
   },
-  tabPillActive: { backgroundColor: COLORS.card, elevation: 1 },
-  tabPillText: { fontSize: 13, fontWeight: "600", color: COLORS.textMuted },
-  tabPillTextActive: { color: COLORS.text },
-  fieldGroup: { marginBottom: 14 },
-  label: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginBottom: 6 },
+  tabPillActive: { backgroundColor: FINOVA.obsidian },
+  tabPillText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
+  tabPillTextActive: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+  },
+
+  // Section Cards
+  card: {
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    marginBottom: 14,
+    overflow: "hidden",
+    ...CARD_SHADOW,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: FINOVA.border,
+  },
+  cardHeaderIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: FINOVA.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 14,
+    color: FINOVA.text,
+    letterSpacing: -0.2,
+  },
+  cardBody: { padding: 16 },
+  fieldGroup: { marginBottom: 15 },
+  label: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+    marginBottom: 7,
+  },
   input: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
+    borderColor: FINOVA.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.text,
-    backgroundColor: COLORS.card,
+    color: FINOVA.text,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  inputError: { borderColor: COLORS.danger },
-  textarea: { minHeight: 90, paddingTop: 11 },
+  inputError: { borderColor: FINOVA.danger },
+  textarea: { minHeight: 90, paddingTop: 12 },
   selectButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  selectText: { fontSize: 14, color: COLORS.text },
-  selectPlaceholder: { fontSize: 14, color: COLORS.textSubtle },
+  selectText: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  selectPlaceholder: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.textSubtle,
+  },
   skillGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   skillChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.card,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.card,
   },
-  skillChipSelected: { borderColor: COLORS.lime, backgroundColor: COLORS.limeBg },
-  skillChipText: { fontSize: 13, color: COLORS.textMuted, fontWeight: "500" },
-  skillChipTextSelected: { color: COLORS.limeHover, fontWeight: "700" },
-  fieldError: { marginTop: 4, fontSize: 12, color: COLORS.danger },
+  skillChipSelected: {
+    borderColor: FINOVA.obsidian,
+    backgroundColor: FINOVA.obsidian,
+  },
+  skillChipText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+  },
+  skillChipTextSelected: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+  },
+  fieldError: {
+    marginTop: 5,
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.danger,
+  },
   primaryBtn: {
-    backgroundColor: COLORS.lime,
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 15,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
   },
-  btnDisabled: { opacity: 0.65 },
-  primaryBtnText: { fontSize: 15, fontWeight: "800", color: COLORS.dark },
-  logoutFullBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 4,
+  btnDisabled: { opacity: 0.6 },
+  primaryBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: "#FFFFFF",
   },
-  logoutFullBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.danger },
+
+  // Password Security
   passwordInputWrap: { position: "relative" },
   passwordInput: { paddingRight: 44 },
   eyeButton: {
@@ -1368,50 +1456,70 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: "center",
   },
-  strengthBars: { flexDirection: "row", gap: 4, height: 6, marginBottom: 5 },
+  strengthBars: { flexDirection: "row", gap: 4, height: 4, marginBottom: 6 },
   strengthBar: { flex: 1, borderRadius: 999 },
-  strengthLabel: { fontSize: 12, fontWeight: "600" },
+  strengthLabel: { fontFamily: FONT.medium, fontSize: 12 },
   reqContainer: { marginTop: 12, gap: 6 },
   reqTitle: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: COLORS.textSubtle,
-    letterSpacing: 0.5,
+    fontFamily: FONT.semibold,
+    fontSize: 10,
+    color: FINOVA.textSubtle,
+    letterSpacing: 0.7,
     marginBottom: 2,
   },
   reqRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   reqBox: {
     width: 16,
     height: 16,
-    borderRadius: 4,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  reqBoxMet: { borderColor: COLORS.lime, backgroundColor: COLORS.lime },
-  reqBoxUnmet: { borderColor: COLORS.borderStrong },
-  reqText: { fontSize: 12 },
-  reqTextMet: { color: COLORS.limeHover, fontWeight: "600" },
-  reqTextUnmet: { color: COLORS.textSubtle },
+  reqBoxMet: {
+    borderColor: FINOVA.greenPrimary,
+    backgroundColor: FINOVA.greenPrimary,
+  },
+  reqBoxUnmet: { borderColor: FINOVA.borderStrong },
+  reqText: { fontFamily: FONT.regular, fontSize: 12 },
+  reqTextMet: { fontFamily: FONT.medium, color: FINOVA.greenDeep },
+  reqTextUnmet: { color: FINOVA.textSubtle },
+
+  // Reviews
   centeredBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingVertical: 12,
   },
-  mutedText: { fontSize: 14, color: COLORS.textMuted },
+  mutedText: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: FINOVA.textMuted,
+  },
   ratingSummaryBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 18,
-    backgroundColor: COLORS.mutedBg,
-    borderRadius: 12,
+    backgroundColor: FINOVA.surfaceMuted,
+    borderRadius: 18,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   ratingScoreCol: { alignItems: "center", gap: 4 },
-  ratingBigNumber: { fontSize: 32, fontWeight: "800", color: COLORS.text },
-  ratingCountText: { fontSize: 13, color: COLORS.textMuted },
+  ratingBigNumber: {
+    fontFamily: FONT.semibold,
+    fontSize: 32,
+    color: FINOVA.text,
+    letterSpacing: -0.8,
+    fontVariant: ["tabular-nums"],
+  },
+  ratingCountText: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
   starsRow: { flexDirection: "row", gap: 2 },
   reviewItem: {
     flexDirection: "row",
@@ -1419,69 +1527,94 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
   reviewerAvatar: { width: 36, height: 36, borderRadius: 18 },
   reviewerAvatarFallback: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   reviewerName: {
+    fontFamily: FONT.semibold,
     fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.text,
+    color: FINOVA.text,
     marginBottom: 2,
   },
-  reviewDate: { fontSize: 12, color: COLORS.textSubtle },
+  reviewDate: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
+
+  // Modals
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(19, 21, 20, 0.45)",
     justifyContent: "flex-end",
   },
   pickerSheet: {
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: "75%",
+    backgroundColor: FINOVA.card,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    maxHeight: "78%",
+    paddingTop: 12,
     paddingBottom: 24,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: FINOVA.surfaceSubtle,
+    alignSelf: "center",
+    marginBottom: 10,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: FINOVA.border,
   },
-  modalTitle: { fontSize: 16, fontWeight: "700", color: COLORS.text },
+  modalTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+    letterSpacing: -0.3,
+  },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     margin: 14,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
+    borderColor: FINOVA.borderStrong,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  searchInput: { flex: 1, fontSize: 14, color: COLORS.text },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
   pickerList: { maxHeight: 380 },
   regionHeader: {
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     paddingHorizontal: 18,
     paddingVertical: 8,
+    fontFamily: FONT.semibold,
     fontSize: 11,
-    fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
-    color: COLORS.textSubtle,
+    letterSpacing: 0.6,
+    color: FINOVA.textSubtle,
   },
   cityOption: {
     flexDirection: "row",
@@ -1490,26 +1623,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.bg,
+    borderBottomColor: FINOVA.border,
   },
-  cityOptionSelected: { backgroundColor: COLORS.limeBg },
-  cityOptionText: { fontSize: 14, color: COLORS.text },
-  cityOptionTextSelected: { fontWeight: "700", color: COLORS.limeHover },
+  cityOptionSelected: { backgroundColor: FINOVA.greenSoft },
+  cityOptionText: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  cityOptionTextSelected: {
+    fontFamily: FONT.semibold,
+    color: FINOVA.greenDeep,
+  },
   emptySearchText: {
     padding: 20,
     textAlign: "center",
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
   },
   modalBackdropCenter: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(19, 21, 20, 0.5)",
     justifyContent: "center",
     padding: 20,
   },
   reviewModalCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 24,
     padding: 20,
   },
   reviewModalHeader: {
@@ -1524,21 +1665,28 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   reviewComment: {
     marginTop: 16,
+    fontFamily: FONT.regular,
     fontSize: 14,
     lineHeight: 21,
-    color: COLORS.textMuted,
+    color: FINOVA.textSecondary,
   },
   reviewEmptyComment: {
     marginTop: 16,
+    fontFamily: FONT.regular,
     fontSize: 14,
     fontStyle: "italic",
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
   },
-  reviewDateFull: { marginTop: 16, fontSize: 12, color: COLORS.textSubtle },
+  reviewDateFull: {
+    marginTop: 16,
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
 });

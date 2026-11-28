@@ -14,9 +14,11 @@ import {
   StatusBar,
   Alert,
   Linking,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { useAuth } from "../context/AuthContext";
 import {
   sessionApi,
@@ -26,30 +28,24 @@ import {
   imageUrl,
 } from "../api";
 import { useRealtime } from "../hooks/useRealtime";
+import CourtPreviewImage, {
+  buildStreetViewUrl,
+} from "../components/CourtPreviewImage";
+import {
+  FINOVA,
+  FONT,
+  CARD_SHADOW,
+  FLOAT_SHADOW,
+} from "../theme/finovaTheme";
 
-const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  mutedBg: "#f1f5f9",
-  border: "#e2e8f0",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textSubtle: "#94a3b8",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "#f7fee7",
-  amber: "#d97706",
-  amberBg: "#fffbeb",
-  indigo: "#4f46e5",
-  indigoBg: "#eef2ff",
-  danger: "#dc2626",
-  dangerBg: "#fef2f2",
-  dangerBorder: "#fecaca",
-  star: "#f59e0b",
-};
+const CLEAN_MAP_STYLE = [
+  { featureType: "poi.business", stylers: [{ visibility: "off" }] },
+  {
+    featureType: "transit",
+    elementType: "labels.icon",
+    stylers: [{ visibility: "off" }],
+  },
+];
 
 const PLAYING_FORMATS = {
   singles: "Singles",
@@ -67,19 +63,40 @@ const SKILL_LEVELS = {
 };
 
 const STATUS_META = {
-  published: { label: "Open", bg: COLORS.limeBg, color: COLORS.limeHover },
-  full: { label: "Full", bg: COLORS.amberBg, color: COLORS.amber },
-  completed: { label: "Completed", bg: COLORS.indigoBg, color: COLORS.indigo },
-  cancelled: { label: "Cancelled", bg: COLORS.dangerBg, color: COLORS.danger },
-  draft: { label: "Draft", bg: COLORS.mutedBg, color: COLORS.textMuted },
+  published: { label: "Open", bg: FINOVA.greenSoft, color: FINOVA.greenDeep },
+  full: { label: "Full", bg: FINOVA.amberBg, color: FINOVA.amber },
+  completed: { label: "Completed", bg: FINOVA.indigoBg, color: FINOVA.indigo },
+  cancelled: { label: "Cancelled", bg: FINOVA.dangerBg, color: FINOVA.danger },
+  draft: { label: "Draft", bg: FINOVA.surfaceMuted, color: FINOVA.textMuted },
 };
 
 const PARTICIPANT_STATUS_META = {
-  approved: { label: "Confirmed", bg: COLORS.limeBg, color: COLORS.limeHover },
-  pending: { label: "Waitlisted", bg: COLORS.amberBg, color: COLORS.amber },
-  waitlisted: { label: "Waitlisted", bg: COLORS.amberBg, color: COLORS.amber },
-  rejected: { label: "Declined", bg: COLORS.dangerBg, color: COLORS.danger },
+  approved: {
+    label: "Confirmed",
+    bg: FINOVA.greenSoft,
+    color: FINOVA.greenDeep,
+  },
+  pending: { label: "Waitlisted", bg: FINOVA.amberBg, color: FINOVA.amber },
+  waitlisted: { label: "Waitlisted", bg: FINOVA.amberBg, color: FINOVA.amber },
+  rejected: { label: "Declined", bg: FINOVA.dangerBg, color: FINOVA.danger },
 };
+
+const COURT_STATUS_META = {
+  active: { label: "Active", bg: FINOVA.greenSoft, color: FINOVA.greenDeep },
+  pending: { label: "Pending", bg: FINOVA.amberBg, color: FINOVA.amber },
+  closed: { label: "Closed", bg: FINOVA.dangerBg, color: FINOVA.danger },
+  removed: { label: "Removed", bg: FINOVA.dangerBg, color: FINOVA.danger },
+};
+
+function getValidCoords(latVal, lngVal) {
+  if (latVal == null || lngVal == null || latVal === "" || lngVal === "") {
+    return null;
+  }
+  const lat = Number(latVal);
+  const lng = Number(lngVal);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
 
 function formatTime12(time) {
   if (!time) return "";
@@ -113,7 +130,7 @@ function RatingStars({ rating = 0, size = 16, onSelect }) {
           <Ionicons
             name={filled ? "star" : "star-outline"}
             size={size}
-            color={filled ? COLORS.star : COLORS.borderStrong}
+            color={filled ? FINOVA.star : FINOVA.surfaceSubtle}
           />
         );
         if (!onSelect) return <View key={star}>{StarEl}</View>;
@@ -137,7 +154,7 @@ function DetailRow({ icon, label, value }) {
   return (
     <View style={styles.detailRow}>
       <View style={styles.detailIconBox}>
-        <Ionicons name={icon} size={18} color={COLORS.limeHover} />
+        <Ionicons name={icon} size={16} color={FINOVA.obsidian} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.detailLabel}>{label}</Text>
@@ -164,7 +181,7 @@ function Avatar({ path, size = 38 }) {
         { width: size, height: size, borderRadius: size / 2 },
       ]}
     >
-      <Ionicons name="person" size={size * 0.48} color={COLORS.textSubtle} />
+      <Ionicons name="person" size={size * 0.46} color={FINOVA.textSubtle} />
     </View>
   );
 }
@@ -180,6 +197,10 @@ export default function SessionDetailsScreen({ route, navigation }) {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState(null);
+
+  // Map & Court preview state (hybrid satellite default)
+  const [mapType, setMapType] = useState("hybrid");
+  const [courtPreviewOpen, setCourtPreviewOpen] = useState(false);
 
   // Payment proof upload
   const [proofAsset, setProofAsset] = useState(null);
@@ -306,25 +327,29 @@ export default function SessionDetailsScreen({ route, navigation }) {
 
   const handleCancelRequest = () => {
     if (!session?.user_participation) return;
-    Alert.alert("Cancel Request", "Are you sure you want to cancel your spot/request?", [
-      { text: "Keep", style: "cancel" },
-      {
-        text: "Cancel",
-        style: "destructive",
-        onPress: async () => {
-          setActionLoading(true);
-          try {
-            await joinRequestApi.cancel(session.user_participation.id);
-            notify("success", "Request cancelled");
-            loadSession("silent");
-          } catch (err) {
-            notify("error", err.message || "Failed to cancel request");
-          } finally {
-            setActionLoading(false);
-          }
+    Alert.alert(
+      "Cancel Request",
+      "Are you sure you want to cancel your spot/request?",
+      [
+        { text: "Keep", style: "cancel" },
+        {
+          text: "Cancel",
+          style: "destructive",
+          onPress: async () => {
+            setActionLoading(true);
+            try {
+              await joinRequestApi.cancel(session.user_participation.id);
+              notify("success", "Request cancelled");
+              loadSession("silent");
+            } catch (err) {
+              notify("error", err.message || "Failed to cancel request");
+            } finally {
+              setActionLoading(false);
+            }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   const handlePickProof = async () => {
@@ -351,7 +376,10 @@ export default function SessionDetailsScreen({ route, navigation }) {
     if (!proofAsset || !session?.user_participation) return;
     setProofUploading(true);
     try {
-      await joinRequestApi.uploadProof(session.user_participation.id, proofAsset);
+      await joinRequestApi.uploadProof(
+        session.user_participation.id,
+        proofAsset
+      );
       notify("success", "Proof of payment uploaded!");
       setProofAsset(null);
       loadSession("silent");
@@ -402,12 +430,19 @@ export default function SessionDetailsScreen({ route, navigation }) {
     }
   };
 
-  const handleRequestAction = (requestId, action, needsProofConfirm = false) => {
+  const handleRequestAction = (
+    requestId,
+    action,
+    needsProofConfirm = false
+  ) => {
     const run = async () => {
       setActionLoading(true);
       try {
         await joinRequestApi[action](requestId);
-        notify("success", action === "approve" ? "Request approved" : "Request declined");
+        notify(
+          "success",
+          action === "approve" ? "Request approved" : "Request declined"
+        );
         loadSession("silent");
       } catch (err) {
         notify("error", err.message || "Failed to update request");
@@ -481,7 +516,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
   if (loading) {
     return (
       <View style={styles.centeredScreen}>
-        <ActivityIndicator size="large" color={COLORS.lime} />
+        <ActivityIndicator size="small" color={FINOVA.greenPrimary} />
         <Text style={styles.mutedText}>Loading session...</Text>
       </View>
     );
@@ -490,11 +525,15 @@ export default function SessionDetailsScreen({ route, navigation }) {
   if (error && !session) {
     return (
       <View style={styles.centeredScreen}>
-        <Ionicons name="alert-circle-outline" size={40} color={COLORS.danger} />
+        <Ionicons
+          name="alert-circle-outline"
+          size={38}
+          color={FINOVA.danger}
+        />
         <Text style={styles.errorTitle}>Session not found</Text>
         <Text style={styles.mutedText}>{error}</Text>
         <TouchableOpacity
-          style={styles.primaryBtn}
+          style={[styles.primaryBtn, { marginTop: 8 }]}
           onPress={() => navigation.goBack()}
         >
           <Text style={styles.primaryBtnText}>Go Back</Text>
@@ -511,7 +550,13 @@ export default function SessionDetailsScreen({ route, navigation }) {
   const isParticipant = session.user_participation?.status === "approved";
   const isPending = session.user_participation?.status === "pending";
   const confirmedCount = session.confirmed_count || 0;
-  const openSlots = session.open_slots ?? session.max_players - confirmedCount;
+  const maxPlayers = Number(session.max_players) || 0;
+  const openSlots = session.open_slots ?? Math.max(0, maxPlayers - confirmedCount);
+  const fillPct =
+    maxPlayers > 0
+      ? Math.min(100, Math.round((confirmedCount / maxPlayers) * 100))
+      : 0;
+
   const canJoin =
     session.status === "published" &&
     openSlots > 0 &&
@@ -527,7 +572,8 @@ export default function SessionDetailsScreen({ route, navigation }) {
     openSlots > 0 &&
     !isAdmin;
   const canManage =
-    isOrganizer && (session.status === "published" || session.status === "full");
+    isOrganizer &&
+    (session.status === "published" || session.status === "full");
 
   const venueName = session.venue?.venue_name || session.court?.name || "TBD";
   const venueAddress = session.venue?.address || session.court?.address || "";
@@ -537,11 +583,40 @@ export default function SessionDetailsScreen({ route, navigation }) {
       ? `${venueAddress}, ${venueArea}`
       : venueAddress || venueArea;
 
+  const courtCoords = getValidCoords(
+    session.court?.latitude ?? session.venue?.latitude,
+    session.court?.longitude ?? session.venue?.longitude
+  );
+
+  const courtPreviewObj = courtCoords
+    ? {
+        id: session.court?.id || session.court_id || session.id,
+        name: venueName,
+        address: locationText,
+        latitude: courtCoords.lat,
+        longitude: courtCoords.lng,
+        status: session.court?.status,
+      }
+    : null;
+
+  const courtStatusMeta =
+    session.court?.status && COURT_STATUS_META[session.court.status]
+      ? COURT_STATUS_META[session.court.status]
+      : null;
+
   const mapQuery = [venueName !== "TBD" ? venueName : "", locationText]
     .filter(Boolean)
     .join(", ");
-  const directionsUrl = mapQuery
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`
+  const directionsUrl = courtCoords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${courtCoords.lat},${courtCoords.lng}`
+    : mapQuery
+      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+          mapQuery
+        )}`
+      : null;
+
+  const fullStreetViewUrl = courtPreviewObj
+    ? buildStreetViewUrl(courtPreviewObj, { width: 800, height: 500 })
     : null;
 
   const qrUrl = imageUrl(session.payment_qr_image);
@@ -552,8 +627,10 @@ export default function SessionDetailsScreen({ route, navigation }) {
 
   const closeReason = (() => {
     if (session.status === "full") return "This session is full.";
-    if (session.status === "cancelled") return "This session has been cancelled.";
-    if (session.status === "completed") return "This session has been completed.";
+    if (session.status === "cancelled")
+      return "This session has been cancelled.";
+    if (session.status === "completed")
+      return "This session has been completed.";
     if (isOrganizer) return "You are the organizer of this session.";
     return "Registration is closed.";
   })();
@@ -570,7 +647,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.card} />
+      <StatusBar barStyle="dark-content" backgroundColor={FINOVA.canvas} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -579,8 +656,8 @@ export default function SessionDetailsScreen({ route, navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadSession("refresh")}
-            tintColor={COLORS.lime}
-            colors={[COLORS.lime]}
+            tintColor={FINOVA.greenPrimary}
+            colors={[FINOVA.greenPrimary]}
           />
         }
       >
@@ -601,14 +678,18 @@ export default function SessionDetailsScreen({ route, navigation }) {
                   : "checkmark-circle-outline"
               }
               size={18}
-              color={feedback.type === "error" ? COLORS.danger : COLORS.limeHover}
+              color={
+                feedback.type === "error" ? FINOVA.danger : FINOVA.greenDeep
+              }
             />
             <Text
               style={[
                 styles.feedbackText,
                 {
                   color:
-                    feedback.type === "error" ? COLORS.danger : COLORS.limeHover,
+                    feedback.type === "error"
+                      ? FINOVA.danger
+                      : FINOVA.greenDeep,
                 },
               ]}
             >
@@ -617,7 +698,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Header Card */}
+        {/* Header Hero Card */}
         <View style={styles.card}>
           <View style={styles.titleRow}>
             <Text style={styles.sessionTitle}>{session.session_title}</Text>
@@ -635,7 +716,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
               hitSlop={6}
             >
               <Text style={styles.organizerSub}>
-                Organized by{" "}
+                Hosted by{" "}
                 <Text style={styles.organizerSubBold}>
                   {session.organizer.display_name}
                 </Text>
@@ -643,6 +724,34 @@ export default function SessionDetailsScreen({ route, navigation }) {
             </TouchableOpacity>
           )}
 
+          {/* Quick Pill Meta Row */}
+          <View style={styles.heroMetaPills}>
+            {session.playing_format ? (
+              <View style={styles.metaPill}>
+                <Text style={styles.metaPillText}>
+                  {PLAYING_FORMATS[session.playing_format] ||
+                    session.playing_format}
+                </Text>
+              </View>
+            ) : null}
+            {session.skill_level ? (
+              <View style={styles.metaPillGreen}>
+                <Text style={styles.metaPillGreenText}>
+                  {SKILL_LEVELS[session.skill_level] || session.skill_level}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.metaPill}>
+              <Text style={styles.metaPillText}>
+                {session.estimated_cost_per_player &&
+                Number(session.estimated_cost_per_player) > 0
+                  ? `₱${Number(session.estimated_cost_per_player).toFixed(0)} / player`
+                  : "Free"}
+              </Text>
+            </View>
+          </View>
+
+          {/* Organizer Quick Action Pills (Finova Action Row) */}
           {canManage && (
             <View style={styles.manageRow}>
               <TouchableOpacity
@@ -653,8 +762,13 @@ export default function SessionDetailsScreen({ route, navigation }) {
                     params: { sessionId: session.id },
                   })
                 }
+                activeOpacity={0.8}
               >
-                <Ionicons name="pencil-outline" size={15} color={COLORS.text} />
+                <Ionicons
+                  name="pencil-outline"
+                  size={14}
+                  color={FINOVA.obsidian}
+                />
                 <Text style={styles.manageBtnText}>Edit</Text>
               </TouchableOpacity>
 
@@ -662,11 +776,12 @@ export default function SessionDetailsScreen({ route, navigation }) {
                 style={styles.manageBtn}
                 onPress={handleCompleteSession}
                 disabled={actionLoading}
+                activeOpacity={0.8}
               >
                 <Ionicons
                   name="checkmark-done-outline"
-                  size={15}
-                  color={COLORS.limeHover}
+                  size={14}
+                  color={FINOVA.greenDeep}
                 />
                 <Text style={styles.manageBtnText}>Complete</Text>
               </TouchableOpacity>
@@ -675,9 +790,16 @@ export default function SessionDetailsScreen({ route, navigation }) {
                 style={[styles.manageBtn, styles.manageBtnDanger]}
                 onPress={() => setCancelModalOpen(true)}
                 disabled={actionLoading}
+                activeOpacity={0.8}
               >
-                <Ionicons name="close-outline" size={16} color={COLORS.danger} />
-                <Text style={[styles.manageBtnText, { color: COLORS.danger }]}>
+                <Ionicons
+                  name="close-outline"
+                  size={15}
+                  color={FINOVA.danger}
+                />
+                <Text
+                  style={[styles.manageBtnText, { color: FINOVA.danger }]}
+                >
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -685,153 +807,187 @@ export default function SessionDetailsScreen({ route, navigation }) {
           )}
         </View>
 
-        {/* Join / Status Action Card */}
+        {/* Join / Capacity Progress Card (Finova Limits-Inspired) */}
         <View style={styles.card}>
-          <Text style={styles.cardHeading}>Join this session</Text>
+          <View style={styles.capacityTopRow}>
+            <Text style={styles.cardHeadingInline}>Court spots</Text>
+            <Text style={styles.capacityCount}>
+              {confirmedCount} / {maxPlayers} confirmed
+            </Text>
+          </View>
 
-          {isAdmin ? (
-            <View style={styles.statusBoxMuted}>
-              <Ionicons
-                name="shield-outline"
-                size={18}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.statusBoxMutedText}>
-                Admins can't join sessions.
-              </Text>
-            </View>
-          ) : isParticipant ? (
-            <View style={{ gap: 10 }}>
-              <View style={styles.statusBoxSuccess}>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${fillPct}%`,
+                  backgroundColor:
+                    openSlots <= 0 ? FINOVA.amber : FINOVA.greenPrimary,
+                },
+              ]}
+            />
+          </View>
+
+          <Text style={styles.slotsSub}>
+            {openSlots > 0
+              ? `${openSlots} slot${openSlots !== 1 ? "s" : ""} available`
+              : "No slots remaining"}
+          </Text>
+
+          <View style={styles.joinActionWrap}>
+            {isAdmin ? (
+              <View style={styles.statusBoxMuted}>
                 <Ionicons
-                  name="checkmark-circle"
-                  size={18}
-                  color={COLORS.limeHover}
+                  name="shield-outline"
+                  size={17}
+                  color={FINOVA.textMuted}
                 />
-                <Text style={styles.statusBoxSuccessText}>
-                  You're confirmed!
+                <Text style={styles.statusBoxMutedText}>
+                  Admins can't join sessions.
                 </Text>
               </View>
-              {isOrganizer && session.status !== "completed" && (
+            ) : isParticipant ? (
+              <View style={{ gap: 10 }}>
+                <View style={styles.statusBoxSuccess}>
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color={FINOVA.greenDeep}
+                  />
+                  <Text style={styles.statusBoxSuccessText}>
+                    You're confirmed!
+                  </Text>
+                </View>
+                {isOrganizer && session.status !== "completed" && (
+                  <TouchableOpacity
+                    style={styles.dangerOutlineBtn}
+                    onPress={handleCancelRequest}
+                    disabled={actionLoading}
+                  >
+                    <Text style={styles.dangerOutlineBtnText}>
+                      Cancel my spot
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : isPending ? (
+              <View style={{ gap: 12 }}>
+                <View style={styles.statusBoxAmber}>
+                  <Ionicons
+                    name="hourglass-outline"
+                    size={17}
+                    color={FINOVA.amber}
+                  />
+                  <Text style={styles.statusBoxAmberText}>
+                    Waitlisted — awaiting organizer approval
+                  </Text>
+                </View>
+
+                {requiresPayment && (
+                  <View style={styles.proofBox}>
+                    <Text style={styles.proofTitle}>Proof of payment</Text>
+                    <Text style={styles.proofSub}>
+                      Upload a screenshot of your payment so the organizer can
+                      approve you.
+                    </Text>
+
+                    {(proofAsset?.uri || proofUrl) && (
+                      <TouchableOpacity
+                        onPress={() =>
+                          setPreviewImageUrl(proofAsset?.uri || proofUrl)
+                        }
+                      >
+                        <Image
+                          source={{ uri: proofAsset?.uri || proofUrl }}
+                          style={styles.proofThumb}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      style={styles.secondaryBtn}
+                      onPress={handlePickProof}
+                    >
+                      <Ionicons
+                        name="cloud-upload-outline"
+                        size={16}
+                        color={FINOVA.text}
+                      />
+                      <Text style={styles.secondaryBtnText}>
+                        {proofAsset
+                          ? "Change selected image"
+                          : proofUrl
+                            ? "Replace proof"
+                            : "Choose payment screenshot"}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {proofAsset && (
+                      <TouchableOpacity
+                        style={[
+                          styles.primaryBtn,
+                          proofUploading && styles.btnDisabled,
+                        ]}
+                        onPress={handleUploadProof}
+                        disabled={proofUploading}
+                      >
+                        {proofUploading ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.primaryBtnText}>
+                            Upload Proof
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
                 <TouchableOpacity
                   style={styles.dangerOutlineBtn}
                   onPress={handleCancelRequest}
                   disabled={actionLoading}
                 >
-                  <Text style={styles.dangerOutlineBtnText}>Cancel my spot</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : isPending ? (
-            <View style={{ gap: 12 }}>
-              <View style={styles.statusBoxAmber}>
-                <Ionicons
-                  name="hourglass-outline"
-                  size={18}
-                  color={COLORS.amber}
-                />
-                <Text style={styles.statusBoxAmberText}>
-                  Waitlisted — awaiting organizer approval
-                </Text>
-              </View>
-
-              {requiresPayment && (
-                <View style={styles.proofBox}>
-                  <Text style={styles.proofTitle}>Proof of payment</Text>
-                  <Text style={styles.proofSub}>
-                    Upload a screenshot of your payment so the organizer can
-                    approve you.
+                  <Ionicons
+                    name="close-outline"
+                    size={16}
+                    color={FINOVA.danger}
+                  />
+                  <Text style={styles.dangerOutlineBtnText}>
+                    Cancel Request
                   </Text>
-
-                  {(proofAsset?.uri || proofUrl) && (
-                    <TouchableOpacity
-                      onPress={() => setPreviewImageUrl(proofAsset?.uri || proofUrl)}
-                    >
-                      <Image
-                        source={{ uri: proofAsset?.uri || proofUrl }}
-                        style={styles.proofThumb}
-                        resizeMode="cover"
-                      />
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity
-                    style={styles.secondaryBtn}
-                    onPress={handlePickProof}
-                  >
-                    <Ionicons
-                      name="cloud-upload-outline"
-                      size={16}
-                      color={COLORS.text}
-                    />
-                    <Text style={styles.secondaryBtnText}>
-                      {proofAsset
-                        ? "Change selected image"
-                        : proofUrl
-                          ? "Replace proof"
-                          : "Choose payment screenshot"}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {proofAsset && (
-                    <TouchableOpacity
-                      style={[
-                        styles.primaryBtn,
-                        proofUploading && styles.btnDisabled,
-                      ]}
-                      onPress={handleUploadProof}
-                      disabled={proofUploading}
-                    >
-                      {proofUploading ? (
-                        <ActivityIndicator size="small" color={COLORS.dark} />
-                      ) : (
-                        <Text style={styles.primaryBtnText}>Upload Proof</Text>
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
+                </TouchableOpacity>
+              </View>
+            ) : canJoin || canJoinAsOrganizer ? (
               <TouchableOpacity
-                style={styles.dangerOutlineBtn}
-                onPress={handleCancelRequest}
+                style={[styles.primaryBtn, actionLoading && styles.btnDisabled]}
+                onPress={handleJoin}
                 disabled={actionLoading}
+                activeOpacity={0.85}
               >
-                <Ionicons name="close-outline" size={17} color={COLORS.danger} />
-                <Text style={styles.dangerOutlineBtnText}>Cancel Request</Text>
+                {actionLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>
+                    {canJoinAsOrganizer
+                      ? "Join as a Player"
+                      : "Request to Join"}
+                  </Text>
+                )}
               </TouchableOpacity>
-            </View>
-          ) : canJoin || canJoinAsOrganizer ? (
-            <TouchableOpacity
-              style={[styles.primaryBtn, actionLoading && styles.btnDisabled]}
-              onPress={handleJoin}
-              disabled={actionLoading}
-              activeOpacity={0.85}
-            >
-              {actionLoading ? (
-                <ActivityIndicator size="small" color={COLORS.dark} />
-              ) : (
-                <Text style={styles.primaryBtnText}>
-                  {canJoinAsOrganizer ? "Join as a Player" : "Request to Join"}
-                </Text>
-              )}
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.statusBoxMuted}>
-              <Ionicons
-                name="information-circle-outline"
-                size={18}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.statusBoxMutedText}>{closeReason}</Text>
-            </View>
-          )}
-
-          <Text style={styles.slotsFooter}>
-            {openSlots > 0
-              ? `${openSlots} slot${openSlots !== 1 ? "s" : ""} available`
-              : "No slots available"}
-          </Text>
+            ) : (
+              <View style={styles.statusBoxMuted}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={17}
+                  color={FINOVA.textMuted}
+                />
+                <Text style={styles.statusBoxMutedText}>{closeReason}</Text>
+              </View>
+            )}
+          </View>
         </View>
 
         {/* Rate Organizer Card (completed sessions) */}
@@ -843,7 +999,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
                 <Ionicons
                   name="checkmark-circle"
                   size={18}
-                  color={COLORS.limeHover}
+                  color={FINOVA.greenDeep}
                 />
                 <Text style={styles.mutedText}>
                   You rated {session.organizer?.display_name || "the organizer"}
@@ -863,7 +1019,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
                 <TextInput
                   style={styles.reviewInput}
                   placeholder="Share a few words about the session (optional)"
-                  placeholderTextColor={COLORS.textSubtle}
+                  placeholderTextColor={FINOVA.textSubtle}
                   value={reviewComment}
                   onChangeText={setReviewComment}
                   multiline
@@ -879,7 +1035,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
                   disabled={!reviewRating || reviewSubmitting}
                 >
                   {reviewSubmitting ? (
-                    <ActivityIndicator size="small" color={COLORS.dark} />
+                    <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={styles.primaryBtnText}>Submit Rating</Text>
                   )}
@@ -889,7 +1045,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Session Details Card */}
+        {/* Session Details + Embedded Hybrid Map */}
         <View style={styles.card}>
           {session.description ? (
             <Text style={styles.description}>{session.description}</Text>
@@ -909,17 +1065,18 @@ export default function SessionDetailsScreen({ route, navigation }) {
                 session.end_time
               )}`}
             />
-            <DetailRow icon="location-outline" label="Venue" value={venueName} />
+            <DetailRow icon="location-outline" label="Court" value={venueName} />
             <DetailRow
               icon="map-outline"
-              label="Location"
+              label="Address"
               value={locationText || "TBD"}
             />
             <DetailRow
               icon="people-outline"
               label="Format"
               value={
-                PLAYING_FORMATS[session.playing_format] || session.playing_format
+                PLAYING_FORMATS[session.playing_format] ||
+                session.playing_format
               }
             />
             <DetailRow
@@ -941,15 +1098,92 @@ export default function SessionDetailsScreen({ route, navigation }) {
             ) : null}
           </View>
 
+          {/* Embedded Google Map (Hybrid Default) -> Tap Green Pin for Court Details & Street View */}
+          {courtCoords && (
+            <View style={styles.mapCardWrap}>
+              <MapView
+                key={`${courtPreviewObj.id}-${courtCoords.lat}-${courtCoords.lng}`}
+                provider={PROVIDER_GOOGLE}
+                style={StyleSheet.absoluteFill}
+                mapType={mapType}
+                customMapStyle={
+                  mapType === "standard" ? CLEAN_MAP_STYLE : undefined
+                }
+                initialRegion={{
+                  latitude: courtCoords.lat,
+                  longitude: courtCoords.lng,
+                  latitudeDelta: 0.008,
+                  longitudeDelta: 0.008,
+                }}
+              >
+                <Marker
+                  key={`court-pin-${courtPreviewOpen ? "sel" : "def"}`}
+                  coordinate={{
+                    latitude: courtCoords.lat,
+                    longitude: courtCoords.lng,
+                  }}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    setCourtPreviewOpen(true);
+                  }}
+                  tracksViewChanges={false}
+                >
+                  <View
+                    style={[
+                      styles.pinOuter,
+                      courtPreviewOpen && styles.pinOuterSelected,
+                    ]}
+                  >
+                    <Ionicons
+                      name="tennisball"
+                      size={courtPreviewOpen ? 15 : 13}
+                      color={
+                        courtPreviewOpen ? FINOVA.lime : FINOVA.obsidian
+                      }
+                    />
+                  </View>
+                </Marker>
+              </MapView>
+
+              <TouchableOpacity
+                style={styles.mapLayerBtn}
+                onPress={() =>
+                  setMapType((t) => (t === "standard" ? "hybrid" : "standard"))
+                }
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={
+                    mapType === "standard" ? "layers-outline" : "map-outline"
+                  }
+                  size={17}
+                  color={FINOVA.obsidian}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.mapPreviewPill}
+                onPress={() => setCourtPreviewOpen(true)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="eye-outline" size={12} color={FINOVA.lime} />
+                <Text style={styles.mapPreviewPillText}>
+                  Tap pin for court preview
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {directionsUrl && (
             <TouchableOpacity
-              style={[styles.secondaryBtn, { marginTop: 16 }]}
+              style={[styles.secondaryBtn, { marginTop: 14 }]}
               onPress={() => Linking.openURL(directionsUrl)}
+              activeOpacity={0.85}
             >
               <Ionicons
                 name="navigate-outline"
-                size={16}
-                color={COLORS.text}
+                size={15}
+                color={FINOVA.text}
               />
               <Text style={styles.secondaryBtnText}>Get Directions</Text>
             </TouchableOpacity>
@@ -984,99 +1218,116 @@ export default function SessionDetailsScreen({ route, navigation }) {
         {/* Participants Card */}
         <View style={styles.card}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.cardHeading}>Participants</Text>
+            <Text style={styles.cardHeadingInline}>Participants</Text>
             <Text style={styles.mutedText}>
               {confirmedCount} / {session.max_players} confirmed
             </Text>
           </View>
 
           {participants.length === 0 ? (
-            <Text style={styles.mutedText}>No participants yet.</Text>
+            <Text style={[styles.mutedText, { marginTop: 10 }]}>
+              No participants yet.
+            </Text>
           ) : (
-            participants.map((p, idx) => {
-              const pStatus = PARTICIPANT_STATUS_META[p.status] || {
-                label: p.status,
-                bg: COLORS.mutedBg,
-                color: COLORS.textMuted,
-              };
-              const pProof = imageUrl(p.payment_proof_image);
+            <View style={{ marginTop: 6 }}>
+              {participants.map((p, idx) => {
+                const pStatus = PARTICIPANT_STATUS_META[p.status] || {
+                  label: p.status,
+                  bg: FINOVA.surfaceMuted,
+                  color: FINOVA.textMuted,
+                };
+                const pProof = imageUrl(p.payment_proof_image);
 
-              return (
-                <View
-                  key={p.id}
-                  style={[
-                    styles.participantRow,
-                    idx === 0 && { borderTopWidth: 0 },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.participantProfileBtn}
-                    onPress={() => openPlayerProfile(p.user?.id)}
-                    disabled={!p.user?.id}
-                    activeOpacity={0.75}
+                return (
+                  <View
+                    key={p.id}
+                    style={[
+                      styles.participantRow,
+                      idx === 0 && { borderTopWidth: 0 },
+                    ]}
                   >
-                    <Avatar path={p.user?.profile_image} size={38} />
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.nameBadgeRow}>
-                        <Text style={styles.participantName} numberOfLines={1}>
-                          {p.user?.display_name || "Player"}
+                    <TouchableOpacity
+                      style={styles.participantProfileBtn}
+                      onPress={() => openPlayerProfile(p.user?.id)}
+                      disabled={!p.user?.id}
+                      activeOpacity={0.75}
+                    >
+                      <Avatar path={p.user?.profile_image} size={38} />
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.nameBadgeRow}>
+                          <Text
+                            style={styles.participantName}
+                            numberOfLines={1}
+                          >
+                            {p.user?.display_name || "Player"}
+                          </Text>
+                          {p.user?.id === session.organizer_id && (
+                            <Text style={styles.orgTag}>Host</Text>
+                          )}
+                        </View>
+                        <Text style={styles.participantSkill}>
+                          {SKILL_LEVELS[p.user?.skill_level] || "Skill not set"}
                         </Text>
-                        {p.user?.id === session.organizer_id && (
-                          <Text style={styles.orgTag}>Organizer</Text>
-                        )}
                       </View>
-                      <Text style={styles.participantSkill}>
-                        {SKILL_LEVELS[p.user?.skill_level] || "Skill not set"}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {isOrganizer && pProof && (
-                    <TouchableOpacity onPress={() => setPreviewImageUrl(pProof)}>
-                      <Image
-                        source={{ uri: pProof }}
-                        style={styles.miniProofThumb}
-                      />
                     </TouchableOpacity>
-                  )}
 
-                  <View style={[styles.badge, { backgroundColor: pStatus.bg }]}>
-                    <Text style={[styles.badgeText, { color: pStatus.color }]}>
-                      {pStatus.label}
-                    </Text>
-                  </View>
-
-                  {isOrganizer && p.status === "pending" && (
-                    <View style={styles.approveRow}>
+                    {isOrganizer && pProof && (
                       <TouchableOpacity
-                        style={styles.approveBtn}
-                        disabled={actionLoading}
-                        onPress={() =>
-                          handleRequestAction(
-                            p.id,
-                            "approve",
-                            requiresPayment && !p.payment_proof_image
-                          )
-                        }
+                        onPress={() => setPreviewImageUrl(pProof)}
                       >
-                        <Ionicons
-                          name="checkmark"
-                          size={16}
-                          color={COLORS.limeHover}
+                        <Image
+                          source={{ uri: pProof }}
+                          style={styles.miniProofThumb}
                         />
                       </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.rejectBtn}
-                        disabled={actionLoading}
-                        onPress={() => handleRequestAction(p.id, "reject")}
+                    )}
+
+                    <View
+                      style={[styles.badge, { backgroundColor: pStatus.bg }]}
+                    >
+                      <Text
+                        style={[styles.badgeText, { color: pStatus.color }]}
                       >
-                        <Ionicons name="close" size={16} color={COLORS.danger} />
-                      </TouchableOpacity>
+                        {pStatus.label}
+                      </Text>
                     </View>
-                  )}
-                </View>
-              );
-            })
+
+                    {isOrganizer && p.status === "pending" && (
+                      <View style={styles.approveRow}>
+                        <TouchableOpacity
+                          style={styles.approveBtn}
+                          disabled={actionLoading}
+                          onPress={() =>
+                            handleRequestAction(
+                              p.id,
+                              "approve",
+                              requiresPayment && !p.payment_proof_image
+                            )
+                          }
+                        >
+                          <Ionicons
+                            name="checkmark"
+                            size={15}
+                            color={FINOVA.greenDeep}
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.rejectBtn}
+                          disabled={actionLoading}
+                          onPress={() => handleRequestAction(p.id, "reject")}
+                        >
+                          <Ionicons
+                            name="close"
+                            size={15}
+                            color={FINOVA.danger}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
           )}
         </View>
 
@@ -1084,16 +1335,17 @@ export default function SessionDetailsScreen({ route, navigation }) {
         {session.organizer && (
           <View style={styles.card}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.cardHeading}>Organizer</Text>
+              <Text style={styles.cardHeadingInline}>Organizer</Text>
               {isAuthenticated && !isOrganizer && (
                 <TouchableOpacity
                   style={styles.reportBtn}
                   onPress={() => setReportModalOpen(true)}
+                  hitSlop={8}
                 >
                   <Ionicons
                     name="flag-outline"
-                    size={15}
-                    color={COLORS.textSubtle}
+                    size={14}
+                    color={FINOVA.textSubtle}
                   />
                   <Text style={styles.reportBtnText}>Report</Text>
                 </TouchableOpacity>
@@ -1110,20 +1362,125 @@ export default function SessionDetailsScreen({ route, navigation }) {
                   {session.organizer.display_name}
                 </Text>
                 <Text style={styles.participantSkill}>
-                  {SKILL_LEVELS[session.organizer.skill_level] || "Skill not set"}
+                  {SKILL_LEVELS[session.organizer.skill_level] ||
+                    "Skill not set"}
                 </Text>
               </View>
               <Ionicons
                 name="chevron-forward"
-                size={18}
-                color={COLORS.textSubtle}
+                size={17}
+                color={FINOVA.textSubtle}
               />
             </TouchableOpacity>
           </View>
         )}
       </ScrollView>
 
-      {/* Fullscreen Image Preview Modal (QR / Proof) */}
+      {/* Court Details + Street View Preview Bottom Sheet */}
+      <Modal
+        visible={courtPreviewOpen && !!courtPreviewObj}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCourtPreviewOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.courtSheetBackdrop}
+          activeOpacity={1}
+          onPress={() => setCourtPreviewOpen(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.courtSheetCard}
+            onPress={() => {}}
+          >
+            <View style={styles.courtSheetHandle} />
+
+            {courtPreviewObj && (
+              <TouchableOpacity
+                activeOpacity={fullStreetViewUrl ? 0.9 : 1}
+                disabled={!fullStreetViewUrl}
+                onPress={() => {
+                  if (!fullStreetViewUrl) return;
+                  setCourtPreviewOpen(false);
+                  setPreviewImageUrl(fullStreetViewUrl);
+                }}
+              >
+                <CourtPreviewImage
+                  court={courtPreviewObj}
+                  height={165}
+                  style={{ marginBottom: 14 }}
+                />
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.courtSheetHeader}>
+              <View style={styles.detailIconBox}>
+                <Ionicons
+                  name="location-outline"
+                  size={18}
+                  color={FINOVA.obsidian}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={styles.courtSheetTitleRow}>
+                  <Text style={styles.courtSheetName} numberOfLines={2}>
+                    {venueName}
+                  </Text>
+                  {courtStatusMeta && (
+                    <View
+                      style={[
+                        styles.badge,
+                        { backgroundColor: courtStatusMeta.bg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          { color: courtStatusMeta.color },
+                        ]}
+                      >
+                        {courtStatusMeta.label}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.courtSheetAddr}>
+                  {locationText || "Address not specified"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setCourtPreviewOpen(false)}
+                hitSlop={10}
+              >
+                <Ionicons name="close" size={22} color={FINOVA.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.courtSheetActions}>
+              {directionsUrl && (
+                <TouchableOpacity
+                  style={styles.courtDirBtn}
+                  onPress={() => Linking.openURL(directionsUrl)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="navigate" size={15} color="#FFFFFF" />
+                  <Text style={styles.courtDirBtnText}>Get Directions</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={styles.courtCloseBtn}
+                onPress={() => setCourtPreviewOpen(false)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.courtCloseBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Fullscreen Image Preview Modal (QR / Proof / Street View) */}
       <Modal
         visible={!!previewImageUrl}
         transparent
@@ -1162,7 +1519,7 @@ export default function SessionDetailsScreen({ route, navigation }) {
             <TextInput
               style={styles.reviewInput}
               placeholder="Reason (optional)..."
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={cancelReason}
               onChangeText={setCancelReason}
               multiline
@@ -1203,14 +1560,14 @@ export default function SessionDetailsScreen({ route, navigation }) {
             <TextInput
               style={styles.modalInput}
               placeholder="Reason (e.g., No-show, inappropriate behavior)"
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={reportReason}
               onChangeText={setReportReason}
             />
             <TextInput
               style={[styles.reviewInput, { marginTop: 10 }]}
               placeholder="Additional details (optional)"
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={reportDesc}
               onChangeText={setReportDesc}
               multiline
@@ -1245,43 +1602,48 @@ export default function SessionDetailsScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
+  container: { flex: 1, backgroundColor: FINOVA.canvas },
   centeredScreen: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
     padding: 24,
-    backgroundColor: COLORS.bg,
+    backgroundColor: FINOVA.canvas,
   },
-  errorTitle: { fontSize: 18, fontWeight: "700", color: COLORS.text },
-  scrollContent: { padding: 16, paddingBottom: 40 },
+  errorTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+  },
+  scrollContent: { padding: 16, paddingBottom: 44 },
   feedbackBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     marginBottom: 14,
   },
   feedbackError: {
-    backgroundColor: COLORS.dangerBg,
-    borderColor: COLORS.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
+    borderColor: FINOVA.dangerBorder,
   },
   feedbackSuccess: {
-    backgroundColor: COLORS.limeBg,
-    borderColor: COLORS.lime,
+    backgroundColor: FINOVA.greenSoft,
+    borderColor: "rgba(95, 152, 72, 0.35)",
   },
-  feedbackText: { flex: 1, fontSize: 13, fontWeight: "600" },
+  feedbackText: { flex: 1, fontFamily: FONT.medium, fontSize: 13 },
   card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     padding: 18,
     marginBottom: 14,
+    ...CARD_SHADOW,
   },
   titleRow: {
     flexDirection: "row",
@@ -1291,189 +1653,447 @@ const styles = StyleSheet.create({
   },
   sessionTitle: {
     flex: 1,
+    fontFamily: FONT.semibold,
     fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.text,
+    color: FINOVA.text,
+    letterSpacing: -0.45,
+    lineHeight: 26,
   },
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  badgeText: { fontSize: 11, fontWeight: "700" },
-  organizerSub: { marginTop: 6, fontSize: 13, color: COLORS.textMuted },
-  organizerSubBold: { fontWeight: "600", color: COLORS.text },
-  manageRow: { flexDirection: "row", gap: 8, marginTop: 14 },
+  badgeText: { fontFamily: FONT.medium, fontSize: 11 },
+  organizerSub: {
+    marginTop: 6,
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
+  organizerSubBold: { fontFamily: FONT.semibold, color: FINOVA.text },
+  heroMetaPills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 12,
+  },
+  metaPill: {
+    backgroundColor: FINOVA.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  metaPillText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.textSecondary,
+  },
+  metaPillGreen: {
+    backgroundColor: FINOVA.greenSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  metaPillGreenText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.greenDeep,
+  },
+  manageRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: FINOVA.border,
+  },
   manageBtn: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.mutedBg,
+    borderColor: FINOVA.border,
+    backgroundColor: FINOVA.surfaceMuted,
   },
   manageBtnDanger: {
-    borderColor: COLORS.dangerBorder,
-    backgroundColor: COLORS.dangerBg,
+    borderColor: FINOVA.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
   },
-  manageBtnText: { fontSize: 13, fontWeight: "600", color: COLORS.text },
+  manageBtnText: {
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.text,
+  },
   cardHeading: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.text,
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: FINOVA.text,
+    letterSpacing: -0.25,
     marginBottom: 12,
+  },
+  cardHeadingInline: {
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: FINOVA.text,
+    letterSpacing: -0.25,
   },
   sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 4,
+    marginBottom: 6,
+  },
+
+  // Capacity Bar & Join Action
+  capacityTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 9,
+  },
+  capacityCount: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: FINOVA.text,
+    fontVariant: ["tabular-nums"],
+  },
+  progressTrack: {
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: FINOVA.surfaceMuted,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  slotsSub: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+    marginTop: 7,
+  },
+  joinActionWrap: {
+    marginTop: 14,
   },
   statusBoxMuted: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.mutedBg,
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: FINOVA.surfaceMuted,
+    padding: 13,
+    borderRadius: 14,
   },
-  statusBoxMutedText: { flex: 1, fontSize: 13, color: COLORS.textMuted },
+  statusBoxMutedText: {
+    flex: 1,
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
   statusBoxSuccess: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.limeBg,
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: FINOVA.greenSoft,
+    padding: 13,
+    borderRadius: 14,
   },
   statusBoxSuccessText: {
     flex: 1,
+    fontFamily: FONT.semibold,
     fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.limeHover,
+    color: FINOVA.greenDeep,
   },
   statusBoxAmber: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: COLORS.amberBg,
-    padding: 12,
-    borderRadius: 10,
+    backgroundColor: FINOVA.amberBg,
+    padding: 13,
+    borderRadius: 14,
   },
   statusBoxAmberText: {
     flex: 1,
+    fontFamily: FONT.medium,
     fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.amber,
+    color: FINOVA.amber,
   },
   proofBox: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
+    borderColor: FINOVA.border,
+    backgroundColor: FINOVA.canvas,
+    borderRadius: 16,
     padding: 14,
     gap: 10,
   },
-  proofTitle: { fontSize: 14, fontWeight: "700", color: COLORS.text },
-  proofSub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
+  proofTitle: { fontFamily: FONT.semibold, fontSize: 14, color: FINOVA.text },
+  proofSub: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+    lineHeight: 18,
+  },
   proofThumb: {
     width: 140,
     height: 140,
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  slotsFooter: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    textAlign: "center",
-    fontSize: 13,
-    color: COLORS.textMuted,
+    borderColor: FINOVA.border,
   },
   primaryBtn: {
-    backgroundColor: COLORS.lime,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderRadius: 12,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 15,
+    paddingHorizontal: 20,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnText: { fontSize: 15, fontWeight: "700", color: COLORS.dark },
+  primaryBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 14,
+    color: "#FFFFFF",
+    letterSpacing: -0.1,
+  },
   secondaryBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 11,
-    borderRadius: 10,
+    borderColor: FINOVA.border,
+    paddingVertical: 12,
+    borderRadius: 999,
   },
-  secondaryBtnText: { fontSize: 14, fontWeight: "600", color: COLORS.text },
+  secondaryBtnText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.text,
+  },
   dangerOutlineBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    backgroundColor: COLORS.dangerBg,
-    paddingVertical: 11,
-    borderRadius: 10,
+    borderColor: FINOVA.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
+    paddingVertical: 12,
+    borderRadius: 999,
   },
-  dangerOutlineBtnText: { fontSize: 14, fontWeight: "600", color: COLORS.danger },
-  btnDisabled: { opacity: 0.6 },
+  dangerOutlineBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: FINOVA.danger,
+  },
+  btnDisabled: { opacity: 0.55 },
   description: {
+    fontFamily: FONT.regular,
     fontSize: 14,
     lineHeight: 21,
-    color: COLORS.textMuted,
+    color: FINOVA.textSecondary,
     marginBottom: 16,
   },
-  detailsGrid: { gap: 14 },
-  detailRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  detailsGrid: { gap: 13 },
+  detailRow: { flexDirection: "row", alignItems: "flex-start", gap: 11 },
   detailIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: COLORS.limeBg,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   detailLabel: {
+    fontFamily: FONT.medium,
     fontSize: 11,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
   },
   detailValue: {
+    fontFamily: FONT.medium,
     fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.text,
-    marginTop: 2,
+    color: FINOVA.text,
+    marginTop: 1,
   },
+
+  // Embedded Map + Pin Styles
+  mapCardWrap: {
+    height: 185,
+    borderRadius: 18,
+    overflow: "hidden",
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    position: "relative",
+  },
+  pinOuter: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: FINOVA.lime,
+    borderWidth: 2.5,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  pinOuterSelected: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: FINOVA.obsidian,
+    borderColor: FINOVA.lime,
+    borderWidth: 2.5,
+  },
+  mapLayerBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    alignItems: "center",
+    justifyContent: "center",
+    ...CARD_SHADOW,
+  },
+  mapPreviewPill: {
+    position: "absolute",
+    left: 10,
+    bottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(19, 21, 20, 0.86)",
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  mapPreviewPillText: {
+    fontFamily: FONT.medium,
+    color: "#FFFFFF",
+    fontSize: 11,
+  },
+
+  // Court Details Bottom Sheet Modal
+  courtSheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(19, 21, 20, 0.45)",
+    justifyContent: "flex-end",
+  },
+  courtSheetCard: {
+    backgroundColor: FINOVA.card,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === "ios" ? 34 : 22,
+    ...FLOAT_SHADOW,
+  },
+  courtSheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: FINOVA.surfaceSubtle,
+    alignSelf: "center",
+    marginBottom: 14,
+  },
+  courtSheetHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 11,
+  },
+  courtSheetTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  courtSheetName: {
+    fontFamily: FONT.semibold,
+    fontSize: 16,
+    color: FINOVA.text,
+    letterSpacing: -0.3,
+  },
+  courtSheetAddr: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  courtSheetActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: FINOVA.border,
+  },
+  courtDirBtn: {
+    flex: 1.5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 13,
+    borderRadius: 999,
+  },
+  courtDirBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
+  courtCloseBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: FINOVA.surfaceMuted,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    paddingVertical: 13,
+    borderRadius: 999,
+  },
+  courtCloseBtnText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.text,
+  },
+
   qrCenter: { alignItems: "center" },
   qrImage: {
     width: 210,
     height: 210,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: "#ffffff",
+    borderColor: FINOVA.border,
+    backgroundColor: "#FFFFFF",
   },
-  tapHint: { marginTop: 6, fontSize: 12, color: COLORS.textSubtle },
+  tapHint: {
+    marginTop: 7,
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
   participantRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
   participantProfileBtn: {
     flex: 1,
@@ -1482,106 +2102,163 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   avatarFallback: {
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
   nameBadgeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  participantName: { fontSize: 14, fontWeight: "600", color: COLORS.text },
-  orgTag: { fontSize: 11, color: COLORS.textSubtle, fontWeight: "600" },
-  participantSkill: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  participantName: {
+    fontFamily: FONT.semibold,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  orgTag: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.greenDeep,
+  },
+  participantSkill: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+    marginTop: 1,
+  },
   miniProofThumb: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
   },
   approveRow: { flexDirection: "row", gap: 6 },
   approveBtn: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.lime,
-    backgroundColor: COLORS.limeBg,
+    borderColor: "rgba(95, 152, 72, 0.45)",
+    backgroundColor: FINOVA.greenSoft,
     alignItems: "center",
     justifyContent: "center",
   },
   rejectBtn: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    backgroundColor: COLORS.dangerBg,
+    borderColor: FINOVA.dangerBorder,
+    backgroundColor: FINOVA.dangerBg,
     alignItems: "center",
     justifyContent: "center",
   },
-  organizerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  organizerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 8,
+  },
   reportBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-  reportBtnText: { fontSize: 13, fontWeight: "600", color: COLORS.textSubtle },
+  reportBtnText: {
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
   starsRow: { flexDirection: "row", gap: 4 },
-  ratedRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+  ratedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
   reviewInput: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    padding: 12,
+    borderColor: FINOVA.borderStrong,
+    borderRadius: 14,
+    padding: 13,
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.text,
-    minHeight: 80,
-    backgroundColor: COLORS.bg,
+    color: FINOVA.text,
+    minHeight: 82,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  mutedText: { fontSize: 13, color: COLORS.textMuted },
+  mutedText: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
   imageModalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.9)",
+    backgroundColor: "rgba(19, 21, 20, 0.92)",
     alignItems: "center",
     justifyContent: "center",
     padding: 20,
   },
   fullscreenImage: { width: "100%", height: "75%" },
-  closeImageHint: { color: "#cbd5e1", marginTop: 14, fontSize: 13 },
+  closeImageHint: {
+    fontFamily: FONT.regular,
+    color: "rgba(255, 255, 255, 0.72)",
+    marginTop: 14,
+    fontSize: 13,
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(19, 21, 20, 0.5)",
     justifyContent: "center",
     padding: 20,
   },
   modalCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 24,
     padding: 20,
   },
-  modalTitle: { fontSize: 17, fontWeight: "700", color: COLORS.text },
-  modalSub: { fontSize: 13, color: COLORS.textMuted, marginTop: 4, marginBottom: 14 },
+  modalTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+    letterSpacing: -0.3,
+  },
+  modalSub: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+    marginTop: 4,
+    marginBottom: 14,
+  },
   modalInput: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: FINOVA.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.text,
-    backgroundColor: COLORS.bg,
+    color: FINOVA.text,
+    backgroundColor: FINOVA.surfaceMuted,
   },
   modalActions: { flexDirection: "row", gap: 10, marginTop: 16 },
   modalCancelBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 13,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.borderStrong,
     alignItems: "center",
   },
-  modalCancelText: { fontSize: 14, fontWeight: "600", color: COLORS.textMuted },
+  modalCancelText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+  },
   modalDangerBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: COLORS.danger,
+    paddingVertical: 13,
+    borderRadius: 999,
+    backgroundColor: FINOVA.danger,
     alignItems: "center",
   },
-  modalDangerText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
+  modalDangerText: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
 });

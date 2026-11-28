@@ -18,30 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { userApi, reportApi, imageUrl } from "../api";
 import { useRealtime } from "../hooks/useRealtime";
-
-const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  mutedBg: "#f1f5f9",
-  border: "#e2e8f0",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textSubtle: "#94a3b8",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "#f7fee7",
-  amber: "#d97706",
-  amberBg: "#fffbeb",
-  indigo: "#4f46e5",
-  indigoBg: "#eef2ff",
-  danger: "#dc2626",
-  dangerBg: "#fef2f2",
-  dangerBorder: "#fecaca",
-  star: "#f59e0b",
-};
+import { FINOVA, FONT, CARD_SHADOW } from "../theme/finovaTheme";
 
 const SKILL_LEVELS = {
   beginner: "Beginner",
@@ -52,11 +29,11 @@ const SKILL_LEVELS = {
 };
 
 const SESSION_STATUS = {
-  published: { label: "Open", bg: COLORS.limeBg, color: COLORS.limeHover },
-  full: { label: "Full", bg: COLORS.amberBg, color: COLORS.amber },
-  completed: { label: "Completed", bg: COLORS.indigoBg, color: COLORS.indigo },
-  cancelled: { label: "Cancelled", bg: COLORS.dangerBg, color: COLORS.danger },
-  draft: { label: "Draft", bg: COLORS.mutedBg, color: COLORS.textMuted },
+  published: { label: "Open", bg: FINOVA.greenSoft, color: FINOVA.greenDeep },
+  full: { label: "Full", bg: FINOVA.amberBg, color: FINOVA.amber },
+  completed: { label: "Completed", bg: FINOVA.indigoBg, color: FINOVA.indigo },
+  cancelled: { label: "Cancelled", bg: FINOVA.dangerBg, color: FINOVA.danger },
+  draft: { label: "Draft", bg: FINOVA.surfaceMuted, color: FINOVA.textMuted },
 };
 
 function formatDate(value, options) {
@@ -66,7 +43,7 @@ function formatDate(value, options) {
   return d.toLocaleDateString(undefined, options);
 }
 
-function RatingStars({ rating = 0, size = 15 }) {
+function RatingStars({ rating = 0, size = 14 }) {
   const numeric = Number(rating) || 0;
   return (
     <View style={styles.starsRow}>
@@ -82,7 +59,7 @@ function RatingStars({ rating = 0, size = 15 }) {
             key={star}
             name={iconName}
             size={size}
-            color={numeric >= star - 0.5 ? COLORS.star : COLORS.borderStrong}
+            color={numeric >= star - 0.5 ? FINOVA.star : FINOVA.surfaceSubtle}
           />
         );
       })}
@@ -107,7 +84,7 @@ function Avatar({ path, size = 64 }) {
         { width: size, height: size, borderRadius: size / 2 },
       ]}
     >
-      <Ionicons name="person" size={size * 0.48} color={COLORS.textSubtle} />
+      <Ionicons name="person" size={size * 0.46} color={FINOVA.textSubtle} />
     </View>
   );
 }
@@ -115,8 +92,8 @@ function Avatar({ path, size = 64 }) {
 function ActivityRow({ session, isFirst, onPress }) {
   const status = SESSION_STATUS[session.status] || {
     label: session.status,
-    bg: COLORS.mutedBg,
-    color: COLORS.textMuted,
+    bg: FINOVA.surfaceMuted,
+    color: FINOVA.textMuted,
   };
   const dateStr = formatDate(session.session_date, {
     weekday: "short",
@@ -124,7 +101,9 @@ function ActivityRow({ session, isFirst, onPress }) {
     day: "numeric",
     year: "numeric",
   });
-  const timeStr = session.start_time ? ` · ${String(session.start_time).slice(0, 5)}` : "";
+  const timeStr = session.start_time
+    ? ` · ${String(session.start_time).slice(0, 5)}`
+    : "";
 
   return (
     <TouchableOpacity
@@ -189,7 +168,9 @@ export default function PlayerProfileScreen({ route, navigation }) {
             .catch(() => ({ data: { upcoming: [], past: [] } })),
         ]);
         setProfile(profileRes?.data ?? profileRes);
-        setActivity(activityRes?.data ?? activityRes ?? { upcoming: [], past: [] });
+        setActivity(
+          activityRes?.data ?? activityRes ?? { upcoming: [], past: [] }
+        );
         setError("");
       } catch (err) {
         if (mode === "initial") {
@@ -242,7 +223,10 @@ export default function PlayerProfileScreen({ route, navigation }) {
       setReportOpen(false);
       setReportReason("");
       setReportDesc("");
-      Alert.alert("Report Submitted", "Thank you for helping keep the community safe.");
+      Alert.alert(
+        "Report Submitted",
+        "Thank you for helping keep the community safe."
+      );
     } catch (err) {
       Alert.alert("Error", err.message || "Failed to submit report.");
     } finally {
@@ -253,7 +237,7 @@ export default function PlayerProfileScreen({ route, navigation }) {
   if (loading) {
     return (
       <View style={styles.centeredScreen}>
-        <ActivityIndicator size="large" color={COLORS.lime} />
+        <ActivityIndicator size="small" color={FINOVA.greenPrimary} />
         <Text style={styles.mutedText}>Loading player profile...</Text>
       </View>
     );
@@ -262,7 +246,11 @@ export default function PlayerProfileScreen({ route, navigation }) {
   if (error || !profile) {
     return (
       <View style={styles.centeredScreen}>
-        <Ionicons name="alert-circle-outline" size={40} color={COLORS.danger} />
+        <Ionicons
+          name="alert-circle-outline"
+          size={38}
+          color={FINOVA.danger}
+        />
         <Text style={styles.errorTitle}>Player not found</Text>
         <Text style={styles.mutedText}>
           {error || "This player profile is unavailable."}
@@ -284,7 +272,7 @@ export default function PlayerProfileScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.card} />
+      <StatusBar barStyle="dark-content" backgroundColor={FINOVA.canvas} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -293,15 +281,17 @@ export default function PlayerProfileScreen({ route, navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadData("refresh")}
-            tintColor={COLORS.lime}
-            colors={[COLORS.lime]}
+            tintColor={FINOVA.greenPrimary}
+            colors={[FINOVA.greenPrimary]}
           />
         }
       >
-        {/* Player Summary Card */}
+        {/* Player Identity Card */}
         <View style={styles.card}>
           <View style={styles.profileTopRow}>
-            <Avatar path={profile.profile_image} size={74} />
+            <View style={styles.avatarRing}>
+              <Avatar path={profile.profile_image} size={68} />
+            </View>
             <View style={{ flex: 1 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.displayName} numberOfLines={1}>
@@ -315,84 +305,71 @@ export default function PlayerProfileScreen({ route, navigation }) {
                   >
                     <Ionicons
                       name="flag-outline"
-                      size={15}
-                      color={COLORS.textSubtle}
+                      size={14}
+                      color={FINOVA.textSubtle}
                     />
                     <Text style={styles.reportBtnText}>Report</Text>
                   </TouchableOpacity>
                 )}
               </View>
 
-              <View style={styles.metaWrap}>
+              <View style={styles.pillsRow}>
                 {profile.skill_level ? (
-                  <View style={styles.metaItem}>
-                    <Ionicons
-                      name="trophy-outline"
-                      size={14}
-                      color={COLORS.limeHover}
-                    />
-                    <Text style={styles.metaText}>
+                  <View style={styles.pillGreen}>
+                    <Text style={styles.pillGreenText}>
                       {SKILL_LEVELS[profile.skill_level] || profile.skill_level}
                     </Text>
                   </View>
                 ) : null}
 
                 {profile.general_location ? (
-                  <View style={styles.metaItem}>
-                    <Ionicons
-                      name="location-outline"
-                      size={14}
-                      color={COLORS.textMuted}
-                    />
-                    <Text style={styles.metaText}>
+                  <View style={styles.pillMuted}>
+                    <Text style={styles.pillMutedText}>
                       {profile.general_location}
                     </Text>
                   </View>
                 ) : null}
-
-                {profile.created_at ? (
-                  <View style={styles.metaItem}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={14}
-                      color={COLORS.textMuted}
-                    />
-                    <Text style={styles.metaText}>
-                      Joined{" "}
-                      {formatDate(profile.created_at, {
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </Text>
-                  </View>
-                ) : null}
               </View>
+
+              {profile.created_at ? (
+                <Text style={styles.joinedText}>
+                  Joined{" "}
+                  {formatDate(profile.created_at, {
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        </View>
+
+        {/* Finova 2-Column Mini Stats Row */}
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Player Rating</Text>
+            <Text style={styles.statValue}>
+              {hasRating
+                ? parseFloat(profile.average_rating).toFixed(1)
+                : "—"}
+            </Text>
+            <View style={styles.statSubRow}>
+              <RatingStars
+                rating={hasRating ? profile.average_rating : 0}
+                size={12}
+              />
+              <Text style={styles.statSubText}>
+                {hasRating ? `(${profile.total_reviews})` : "No ratings"}
+              </Text>
             </View>
           </View>
 
-          {/* Rating & Organized Count Strip */}
-          <View style={styles.statsStrip}>
-            <View style={styles.ratingRow}>
-              <RatingStars
-                rating={hasRating ? profile.average_rating : 0}
-                size={15}
-              />
-              <Text style={styles.ratingText}>
-                {hasRating
-                  ? `${parseFloat(profile.average_rating).toFixed(1)} (${profile.total_reviews})`
-                  : "No ratings yet"}
-              </Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Ionicons
-                name="calendar-clear-outline"
-                size={14}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.metaText}>
-                {profile.organized_sessions_count || 0} sessions organized
-              </Text>
-            </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statLabel}>Sessions Hosted</Text>
+            <Text style={styles.statValue}>
+              {profile.organized_sessions_count || 0}
+            </Text>
+            <Text style={styles.statSubText}>Organized matches</Text>
           </View>
         </View>
 
@@ -481,7 +458,9 @@ export default function PlayerProfileScreen({ route, navigation }) {
               </View>
             ))
           ) : (
-            <Text style={styles.mutedText}>No reviews yet for this player.</Text>
+            <Text style={styles.mutedText}>
+              No reviews yet for this player.
+            </Text>
           )}
         </View>
       </ScrollView>
@@ -502,14 +481,14 @@ export default function PlayerProfileScreen({ route, navigation }) {
             <TextInput
               style={styles.modalInput}
               placeholder="Reason (e.g., No-show, inappropriate behavior)"
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={reportReason}
               onChangeText={setReportReason}
             />
             <TextInput
               style={[styles.modalInput, styles.modalTextarea]}
               placeholder="Additional details (optional)"
-              placeholderTextColor={COLORS.textSubtle}
+              placeholderTextColor={FINOVA.textSubtle}
               value={reportDesc}
               onChangeText={setReportDesc}
               multiline
@@ -544,36 +523,51 @@ export default function PlayerProfileScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
+  container: { flex: 1, backgroundColor: FINOVA.canvas },
   centeredScreen: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
     padding: 24,
-    backgroundColor: COLORS.bg,
+    backgroundColor: FINOVA.canvas,
   },
-  errorTitle: { fontSize: 18, fontWeight: "700", color: COLORS.text },
+  errorTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+  },
   primaryBtn: {
     marginTop: 8,
-    backgroundColor: COLORS.lime,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 12,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 13,
+    paddingHorizontal: 24,
+    borderRadius: 999,
   },
-  primaryBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.dark },
+  primaryBtnText: {
+    fontFamily: FONT.semibold,
+    fontSize: 14,
+    color: "#FFFFFF",
+  },
   scrollContent: { padding: 16, paddingBottom: 40 },
   card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     padding: 18,
     marginBottom: 14,
+    ...CARD_SHADOW,
   },
-  profileTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
+  profileTopRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatarRing: {
+    padding: 2,
+    borderRadius: 38,
+    borderWidth: 1,
+    borderColor: FINOVA.borderStrong,
+  },
   avatarFallback: {
-    backgroundColor: COLORS.mutedBg,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -583,39 +577,113 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  displayName: { flex: 1, fontSize: 20, fontWeight: "800", color: COLORS.text },
+  displayName: {
+    flex: 1,
+    fontFamily: FONT.semibold,
+    fontSize: 19,
+    color: FINOVA.text,
+    letterSpacing: -0.4,
+  },
   reportBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-  reportBtnText: { fontSize: 13, fontWeight: "600", color: COLORS.textSubtle },
-  metaWrap: {
+  reportBtnText: {
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
+  pillsRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 6,
     marginTop: 8,
   },
-  metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontSize: 13, color: COLORS.textMuted },
-  statsStrip: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+  pillGreen: {
+    backgroundColor: FINOVA.greenSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  ratingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  pillGreenText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.greenDeep,
+  },
+  pillMuted: {
+    backgroundColor: FINOVA.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  pillMutedText: {
+    fontFamily: FONT.medium,
+    fontSize: 11,
+    color: FINOVA.textSecondary,
+  },
+  joinedText: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+    marginTop: 7,
+  },
+
+  // 2-Column Stat Cards
+  statsRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    padding: 16,
+    ...CARD_SHADOW,
+  },
+  statLabel: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+  },
+  statValue: {
+    fontFamily: FONT.semibold,
+    fontSize: 24,
+    color: FINOVA.text,
+    letterSpacing: -0.6,
+    marginTop: 4,
+    fontVariant: ["tabular-nums"],
+  },
+  statSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 4,
+  },
+  statSubText: {
+    fontFamily: FONT.regular,
+    fontSize: 11,
+    color: FINOVA.textSubtle,
+    marginTop: 2,
+  },
   starsRow: { flexDirection: "row", gap: 2 },
-  ratingText: { fontSize: 13, fontWeight: "600", color: COLORS.text },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.text,
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: FINOVA.text,
+    letterSpacing: -0.25,
     marginBottom: 10,
   },
-  bioText: { fontSize: 14, lineHeight: 21, color: COLORS.textMuted },
-  mutedText: { fontSize: 13, color: COLORS.textMuted },
+  bioText: {
+    fontFamily: FONT.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    color: FINOVA.textSecondary,
+  },
+  mutedText: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
   activityRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -623,72 +691,105 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
-  activityTitle: { fontSize: 14, fontWeight: "600", color: COLORS.text },
-  activityMeta: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  activityTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 14,
+    color: FINOVA.text,
+  },
+  activityMeta: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+    marginTop: 2,
+  },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  badgeText: { fontSize: 11, fontWeight: "700" },
+  badgeText: { fontFamily: FONT.medium, fontSize: 11 },
   reviewItem: {
     paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
   reviewerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   reviewerName: {
+    fontFamily: FONT.semibold,
     fontSize: 14,
-    fontWeight: "600",
-    color: COLORS.text,
+    color: FINOVA.text,
     marginBottom: 2,
   },
-  reviewDate: { fontSize: 12, color: COLORS.textSubtle },
+  reviewDate: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textSubtle,
+  },
   reviewComment: {
     marginTop: 8,
+    fontFamily: FONT.regular,
     fontSize: 13,
     lineHeight: 19,
-    color: COLORS.textMuted,
+    color: FINOVA.textSecondary,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(19, 21, 20, 0.5)",
     justifyContent: "center",
     padding: 20,
   },
-  modalCard: { backgroundColor: COLORS.card, borderRadius: 16, padding: 20 },
-  modalTitle: { fontSize: 17, fontWeight: "700", color: COLORS.text },
+  modalCard: {
+    backgroundColor: FINOVA.card,
+    borderRadius: 24,
+    padding: 20,
+  },
+  modalTitle: {
+    fontFamily: FONT.semibold,
+    fontSize: 17,
+    color: FINOVA.text,
+    letterSpacing: -0.3,
+  },
   modalSub: {
+    fontFamily: FONT.regular,
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: FINOVA.textMuted,
     marginTop: 4,
     marginBottom: 14,
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: FINOVA.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontFamily: FONT.regular,
     fontSize: 14,
-    color: COLORS.text,
-    backgroundColor: COLORS.bg,
+    color: FINOVA.text,
+    backgroundColor: FINOVA.surfaceMuted,
   },
-  modalTextarea: { marginTop: 10, minHeight: 80 },
+  modalTextarea: { marginTop: 10, minHeight: 82 },
   modalActions: { flexDirection: "row", gap: 10, marginTop: 16 },
   modalCancelBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 13,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.borderStrong,
     alignItems: "center",
   },
-  modalCancelText: { fontSize: 14, fontWeight: "600", color: COLORS.textMuted },
+  modalCancelText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textSecondary,
+  },
   modalDangerBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: COLORS.danger,
+    paddingVertical: 13,
+    borderRadius: 999,
+    backgroundColor: FINOVA.danger,
     alignItems: "center",
   },
-  modalDangerText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
+  modalDangerText: {
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: "#FFFFFF",
+  },
 });

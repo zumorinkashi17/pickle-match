@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   StyleSheet,
   StatusBar,
-  Platform,
   Alert,
   Image,
 } from "react-native";
@@ -18,31 +17,15 @@ import { useAuth } from "../context/AuthContext";
 import { imageUrl, joinRequestApi, notificationApi } from "../api";
 import { useRealtime } from "../hooks/useRealtime";
 import SessionCard from "../components/SessionCard";
-
-const TOP_INSET =
-  Platform.OS === "android" ? (StatusBar.currentHeight || 28) + 10 : 54;
-
-const COLORS = {
-  bg: "#f8fafc",
-  card: "#ffffff",
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  mutedBg: "#f1f5f9",
-  border: "#e2e8f0",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textSubtle: "#94a3b8",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "#f7fee7",
-  amber: "#d97706",
-  amberBg: "#fffbeb",
-  indigo: "#4f46e5",
-  indigoBg: "#eef2ff",
-  danger: "#dc2626",
-  dangerBg: "#fef2f2",
-  dangerBorder: "#fecaca",
-};
+import { AmbientWash } from "../components/AmbientHeader";
+import { BrandLogo } from "../components/BrandLogo";
+import {
+  FINOVA,
+  FONT,
+  TOP_INSET,
+  TAB_BAR_OFFSET,
+  CARD_SHADOW,
+} from "../theme/finovaTheme";
 
 function formatDate(value, withTime = false) {
   if (!value) return "—";
@@ -68,7 +51,7 @@ function EmptyState({ icon, title, text, actionLabel, onAction }) {
   return (
     <View style={styles.emptyCard}>
       <View style={styles.emptyIconCircle}>
-        <Ionicons name={icon} size={26} color={COLORS.limeHover} />
+        <Ionicons name={icon} size={22} color={FINOVA.obsidian} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {text ? <Text style={styles.emptyText}>{text}</Text> : null}
@@ -79,7 +62,6 @@ function EmptyState({ icon, title, text, actionLabel, onAction }) {
           activeOpacity={0.85}
         >
           <Text style={styles.emptyActionText}>{actionLabel}</Text>
-          <Ionicons name="arrow-forward" size={16} color={COLORS.dark} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -99,6 +81,7 @@ export default function DashboardScreen({ navigation }) {
   const firstName = user?.display_name?.split(" ")[0] || "Player";
   const avatarSrc = imageUrl(user?.profile_image);
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const nextSession = upcomingSessions[0] || null;
 
   const openPlayerProfile = (playerId) => {
     if (!playerId) return;
@@ -121,7 +104,9 @@ export default function DashboardScreen({ navigation }) {
       ]);
 
       if (upcomingRes.status === "fulfilled") {
-        setUpcomingSessions(upcomingRes.value?.data ?? upcomingRes.value ?? []);
+        setUpcomingSessions(
+          upcomingRes.value?.data ?? upcomingRes.value ?? []
+        );
       }
       if (requestsRes.status === "fulfilled") {
         const list = requestsRes.value?.data ?? requestsRes.value ?? [];
@@ -195,7 +180,10 @@ export default function DashboardScreen({ navigation }) {
                 prev.filter((r) => r.id !== requestId)
               );
             } catch (error) {
-              Alert.alert("Error", error.message || "Failed to cancel request.");
+              Alert.alert(
+                "Error",
+                error.message || "Failed to cancel request."
+              );
             }
           },
         },
@@ -224,42 +212,45 @@ export default function DashboardScreen({ navigation }) {
     }
   };
 
-  const stats = [
+  const shortcuts = [
     {
-      key: "upcoming",
-      label: "Upcoming",
-      value: upcomingSessions.length,
-      icon: "calendar-outline",
-      bg: COLORS.limeBg,
-      color: COLORS.limeHover,
+      label: "Find Game",
+      icon: "compass-outline",
+      onPress: () => navigation?.navigate?.("Find a Game"),
     },
     {
-      key: "requests",
-      label: "Pending",
-      value: pendingRequests.length,
-      icon: "hourglass-outline",
-      bg: COLORS.amberBg,
-      color: COLORS.amber,
+      label: "Host",
+      icon: "add-circle-outline",
+      onPress: () => navigation?.navigate?.("Create"),
     },
     {
-      key: "notifications",
-      label: "Unread",
-      value: unreadCount,
-      icon: "notifications-outline",
-      bg: COLORS.indigoBg,
-      color: COLORS.indigo,
+      label: "Courts",
+      icon: "location-outline",
+      onPress: () => navigation?.navigate?.("Venues"),
+    },
+    {
+      label: "Profile",
+      icon: "person-outline",
+      onPress: () => navigation?.navigate?.("Profile"),
     },
   ];
 
   const tabs = [
     { key: "upcoming", label: "Upcoming", count: upcomingSessions.length },
     { key: "requests", label: "Requests", count: pendingRequests.length },
-    { key: "notifications", label: "Notifications", count: unreadCount },
+    { key: "notifications", label: "Alerts", count: unreadCount },
   ];
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.dark} />
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
+
+      {/* Seamless Botanical Green Wash */}
+      <AmbientWash height={330} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -268,341 +259,408 @@ export default function DashboardScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadData("refresh")}
-            tintColor={COLORS.lime}
-            colors={[COLORS.lime]}
+            tintColor="#FFFFFF"
+            colors={[FINOVA.greenPrimary]}
           />
         }
       >
-        {/* Compact Dark Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTopRow}>
+        {/* Finova-style Top Bar: Flat Geometric Brand Left, Frosted Actions Right */}
+        <View style={styles.topBar}>
+          <BrandLogo tone="light" size={22} />
+
+          <View style={styles.topActions}>
             <TouchableOpacity
-              style={styles.profilePill}
+              style={styles.glassCircleBtn}
+              onPress={() => setActiveTab("notifications")}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={18}
+                color="#FFFFFF"
+              />
+              {unreadCount > 0 && <View style={styles.unreadPing} />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.glassCircleBtn}
               onPress={() => navigation?.navigate?.("Profile")}
+              onLongPress={handleLogout}
               activeOpacity={0.85}
             >
               {avatarSrc ? (
-                <Image source={{ uri: avatarSrc }} style={styles.avatar} />
+                <Image source={{ uri: avatarSrc }} style={styles.avatarImg} />
               ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarInitial}>
-                    {firstName.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={styles.greeting}>Welcome back,</Text>
-                <Text style={styles.userName} numberOfLines={1}>
-                  {firstName}
+                <Text style={styles.avatarInitial}>
+                  {firstName.charAt(0).toUpperCase()}
                 </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logoutBtn}
-              onPress={handleLogout}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="log-out-outline" size={17} color="#fca5a5" />
-              <Text style={styles.logoutBtnText}>Log Out</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Quick Actions */}
-          <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.primaryAction}
-              onPress={() => navigation?.navigate?.("Find a Game")}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="search" size={16} color={COLORS.dark} />
-              <Text style={styles.primaryActionText}>Find a Game</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.secondaryAction}
-              onPress={() => navigation?.navigate?.("Create")}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="add-circle-outline" size={17} color="#ffffff" />
-              <Text style={styles.secondaryActionText}>Create Session</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Body */}
-        <View style={styles.body}>
-          {/* Stat Cards */}
-          <View style={styles.statsRow}>
-            {stats.map((stat) => {
-              const isActive = activeTab === stat.key;
-              return (
-                <TouchableOpacity
-                  key={stat.key}
-                  style={[styles.statCard, isActive && styles.statCardActive]}
-                  onPress={() => setActiveTab(stat.key)}
-                  activeOpacity={0.85}
-                >
-                  <View style={[styles.statIconBox, { backgroundColor: stat.bg }]}>
-                    <Ionicons name={stat.icon} size={18} color={stat.color} />
-                  </View>
-                  <Text style={styles.statValue}>{stat.value}</Text>
-                  <Text style={styles.statLabel} numberOfLines={1}>
-                    {stat.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+        {/* Matte Obsidian Hero Card (Matches Finova Top Feature Card) */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroLeft}>
+            <Text style={styles.heroTitle} numberOfLines={2}>
+              {nextSession
+                ? nextSession.session_title
+                : `Ready to Play,\n${firstName}?`}
+            </Text>
+
+            <Text style={styles.heroSub} numberOfLines={1}>
+              {nextSession
+                ? `${formatDate(nextSession.session_date)}${
+                    nextSession.court?.name ? ` · ${nextSession.court.name}` : ""
+                  }`
+                : "Discover open courts and join matches."}
+            </Text>
+
+            <TouchableOpacity
+              style={styles.heroPillBtn}
+              onPress={() =>
+                nextSession
+                  ? navigation?.navigate?.("SessionDetails", {
+                      sessionId: nextSession.id,
+                    })
+                  : navigation?.navigate?.("Find a Game")
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.heroPillText}>
+                {nextSession ? "View Match" : "Get Started"}
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {/* Segmented Tab Bar */}
-          <View style={styles.tabBar}>
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.tabPill, isActive && styles.tabPillActive]}
-                  onPress={() => setActiveTab(tab.key)}
-                  activeOpacity={0.85}
+          {/* Subtle 3x3 Dark Glass Tile Motif */}
+          <View style={styles.heroTileGrid} pointerEvents="none">
+            {[
+              null,
+              null,
+              null,
+              "tennisball-outline",
+              "location-outline",
+              "trophy-outline",
+              null,
+              null,
+              null,
+            ].map((iconName, idx) => (
+              <View
+                key={idx}
+                style={[styles.heroTile, iconName && styles.heroTileLit]}
+              >
+                {iconName ? (
+                  <Ionicons
+                    name={iconName}
+                    size={13}
+                    color={idx === 4 ? FINOVA.lime : "rgba(255,255,255,0.88)"}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Overview Section (Finova 2-Column Minimal Stat Cards) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Overview</Text>
+          <TouchableOpacity onPress={handleLogout} hitSlop={8}>
+            <Text style={styles.sectionAction}>Log Out</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.balanceRow}>
+          <TouchableOpacity
+            style={[
+              styles.balanceCard,
+              activeTab === "upcoming" && styles.balanceCardActive,
+            ]}
+            onPress={() => setActiveTab("upcoming")}
+            activeOpacity={0.85}
+          >
+            <View style={styles.balanceIconCircle}>
+              <Ionicons
+                name="calendar-outline"
+                size={17}
+                color={FINOVA.obsidian}
+              />
+            </View>
+            <Text style={styles.balanceLabel}>Upcoming Games</Text>
+            <Text style={styles.balanceValue}>{upcomingSessions.length}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.balanceCard,
+              activeTab === "requests" && styles.balanceCardActive,
+            ]}
+            onPress={() => setActiveTab("requests")}
+            activeOpacity={0.85}
+          >
+            <View style={styles.balanceIconCircle}>
+              <Ionicons
+                name="hourglass-outline"
+                size={17}
+                color={FINOVA.obsidian}
+              />
+            </View>
+            <Text style={styles.balanceLabel}>Pending Requests</Text>
+            <Text style={styles.balanceValue}>{pendingRequests.length}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Shortcuts Card (Finova 4-Icon Row) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Shortcuts</Text>
+        </View>
+
+        <View style={styles.shortcutsCard}>
+          {shortcuts.map((item) => (
+            <TouchableOpacity
+              key={item.label}
+              style={styles.shortcutItem}
+              onPress={item.onPress}
+              activeOpacity={0.8}
+            >
+              <View style={styles.shortcutIconCircle}>
+                <Ionicons name={item.icon} size={19} color={FINOVA.obsidian} />
+              </View>
+              <Text style={styles.shortcutLabel} numberOfLines={1}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Activity Feed Header & Pill Switcher */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recent Activity</Text>
+        </View>
+
+        <View style={styles.segmentBar}>
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.segmentPill, isActive && styles.segmentPillActive]}
+                onPress={() => setActiveTab(tab.key)}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    isActive && styles.segmentTextActive,
+                  ]}
                 >
+                  {tab.label}
+                </Text>
+                {tab.count > 0 && (
                   <Text
                     style={[
-                      styles.tabPillText,
-                      isActive && styles.tabPillTextActive,
+                      styles.segmentCount,
+                      isActive && styles.segmentCountActive,
                     ]}
                   >
-                    {tab.label}
+                    {tab.count}
                   </Text>
-                  {tab.count > 0 && (
-                    <View
-                      style={[
-                        styles.tabBadge,
-                        isActive && styles.tabBadgeActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.tabBadgeText,
-                          isActive && styles.tabBadgeTextActive,
-                        ]}
-                      >
-                        {tab.count}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Tab Content */}
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="small" color={FINOVA.greenPrimary} />
+            <Text style={styles.loadingText}>Loading your sessions...</Text>
           </View>
+        ) : (
+          <>
+            {activeTab === "upcoming" &&
+              (upcomingSessions.length === 0 ? (
+                <EmptyState
+                  icon="calendar-outline"
+                  title="No upcoming sessions"
+                  text="Browse open games nearby or host a new match."
+                  actionLabel="Find a Game"
+                  onAction={() => navigation?.navigate?.("Find a Game")}
+                />
+              ) : (
+                <View>
+                  {upcomingSessions.map((session) => (
+                    <SessionCard
+                      key={session.id}
+                      session={session}
+                      showOrganizer
+                      onPress={() =>
+                        navigation?.navigate?.("SessionDetails", {
+                          sessionId: session.id,
+                        })
+                      }
+                    />
+                  ))}
+                </View>
+              ))}
 
-          {/* Tab Content */}
-          {loading ? (
-            <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={COLORS.lime} />
-              <Text style={styles.loadingText}>Loading your sessions...</Text>
-            </View>
-          ) : (
-            <>
-              {activeTab === "upcoming" &&
-                (upcomingSessions.length === 0 ? (
-                  <EmptyState
-                    icon="calendar-outline"
-                    title="No upcoming sessions"
-                    text="Browse available games near you or host your own session."
-                    actionLabel="Find a Game"
-                    onAction={() => navigation?.navigate?.("Find a Game")}
-                  />
-                ) : (
-                  <View style={styles.listGap}>
-                    {upcomingSessions.map((session) => (
-                      <SessionCard
-                        key={session.id}
-                        session={session}
-                        showOrganizer
-                        onPress={() =>
-                          navigation?.navigate?.("SessionDetails", {
-                            sessionId: session.id,
-                          })
-                        }
-                      />
-                    ))}
-                  </View>
-                ))}
-
-              {activeTab === "requests" &&
-                (pendingRequests.length === 0 ? (
-                  <EmptyState
-                    icon="hourglass-outline"
-                    title="No pending requests"
-                    text="Join requests you send to organizers will appear here."
-                    actionLabel="Find a Game"
-                    onAction={() => navigation?.navigate?.("Find a Game")}
-                  />
-                ) : (
-                  <View style={styles.listGap}>
-                    {pendingRequests.map((request) => {
-                      const venueText = [
+            {activeTab === "requests" &&
+              (pendingRequests.length === 0 ? (
+                <EmptyState
+                  icon="hourglass-outline"
+                  title="No pending requests"
+                  text="Join requests you send to organizers will appear here."
+                  actionLabel="Find a Game"
+                  onAction={() => navigation?.navigate?.("Find a Game")}
+                />
+              ) : (
+                <View style={styles.listGap}>
+                  {pendingRequests.map((request) => {
+                    const venueText =
+                      request.session?.court?.name ||
+                      [
                         request.session?.venue?.venue_name,
                         request.session?.venue?.city_or_area,
                       ]
                         .filter(Boolean)
                         .join(", ");
-                      const orgId =
-                        request.session?.organizer?.id ||
-                        request.session?.organizer_id;
+                    const orgId =
+                      request.session?.organizer?.id ||
+                      request.session?.organizer_id;
 
-                      return (
-                        <View key={request.id} style={styles.requestCard}>
-                          <TouchableOpacity
-                            activeOpacity={0.8}
-                            onPress={() =>
-                              navigation?.navigate?.("SessionDetails", {
-                                sessionId: request.session?.id,
-                              })
-                            }
-                          >
-                            <View style={styles.requestHeader}>
-                              <Text
-                                style={styles.requestTitle}
-                                numberOfLines={1}
-                              >
-                                {request.session?.session_title || "Session"}
-                              </Text>
-                              <View style={styles.pendingBadge}>
-                                <Text style={styles.pendingBadgeText}>
-                                  Pending
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={styles.requestMetaList}>
-                              <View style={styles.requestMetaItem}>
-                                <Ionicons
-                                  name="calendar-outline"
-                                  size={14}
-                                  color={COLORS.textMuted}
-                                />
-                                <Text style={styles.requestMetaText}>
-                                  {formatDate(request.session?.session_date)}
-                                </Text>
-                              </View>
-                              <View style={styles.requestMetaItem}>
-                                <Ionicons
-                                  name="time-outline"
-                                  size={14}
-                                  color={COLORS.textMuted}
-                                />
-                                <Text style={styles.requestMetaText}>
-                                  {request.session?.start_time} -{" "}
-                                  {request.session?.end_time}
-                                </Text>
-                              </View>
-                              {venueText ? (
-                                <View style={styles.requestMetaItem}>
-                                  <Ionicons
-                                    name="location-outline"
-                                    size={14}
-                                    color={COLORS.textMuted}
-                                  />
-                                  <Text
-                                    style={styles.requestMetaText}
-                                    numberOfLines={1}
-                                  >
-                                    {venueText}
-                                  </Text>
-                                </View>
-                              ) : null}
-                            </View>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            onPress={() => openPlayerProfile(orgId)}
-                            disabled={!orgId}
-                            hitSlop={6}
-                            activeOpacity={0.7}
-                          >
-                            <Text style={styles.requestOrganizer}>
-                              Organized by{" "}
-                              <Text style={styles.requestOrganizerLink}>
-                                {request.session?.organizer?.display_name ||
-                                  "Unknown"}
-                              </Text>{" "}
-                              · Requested {formatDate(request.requested_at)}
-                            </Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={styles.cancelReqBtn}
-                            onPress={() => handleCancelRequest(request.id)}
-                            activeOpacity={0.8}
-                          >
-                            <Ionicons
-                              name="close-circle-outline"
-                              size={16}
-                              color={COLORS.danger}
-                            />
-                            <Text style={styles.cancelReqBtnText}>
-                              Cancel Request
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
-
-              {activeTab === "notifications" &&
-                (notifications.length === 0 ? (
-                  <EmptyState
-                    icon="notifications-off-outline"
-                    title="No notifications"
-                    text="You're all caught up!"
-                  />
-                ) : (
-                  <View style={styles.notifCard}>
-                    {notifications.map((notification, index) => (
-                      <TouchableOpacity
-                        key={notification.id}
-                        style={[
-                          styles.notifItem,
-                          index === 0 && { borderTopWidth: 0 },
-                        ]}
-                        onPress={() => handleNotificationPress(notification)}
-                        activeOpacity={0.75}
-                      >
-                        <View
-                          style={[
-                            styles.unreadDot,
-                            notification.is_read && styles.unreadDotRead,
-                          ]}
-                        />
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.notifHeader}>
+                    return (
+                      <View key={request.id} style={styles.requestCard}>
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() =>
+                            navigation?.navigate?.("SessionDetails", {
+                              sessionId: request.session?.id,
+                            })
+                          }
+                        >
+                          <View style={styles.requestHeader}>
                             <Text
-                              style={[
-                                styles.notifTitle,
-                                !notification.is_read && styles.notifTitleUnread,
-                              ]}
+                              style={styles.requestTitle}
                               numberOfLines={1}
                             >
-                              {notification.title}
+                              {request.session?.session_title || "Session"}
                             </Text>
-                            <Text style={styles.notifTime}>
-                              {formatDate(notification.created_at, true)}
-                            </Text>
+                            <View style={styles.pendingBadge}>
+                              <Text style={styles.pendingBadgeText}>
+                                Pending
+                              </Text>
+                            </View>
                           </View>
-                          <Text style={styles.notifMessage}>
-                            {notification.message}
+
+                          <View style={styles.requestMetaList}>
+                            <Text style={styles.requestMetaText}>
+                              {formatDate(request.session?.session_date)} ·{" "}
+                              {request.session?.start_time} -{" "}
+                              {request.session?.end_time}
+                            </Text>
+                            {venueText ? (
+                              <Text
+                                style={styles.requestMetaText}
+                                numberOfLines={1}
+                              >
+                                {venueText}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          onPress={() => openPlayerProfile(orgId)}
+                          disabled={!orgId}
+                          hitSlop={6}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.requestOrganizer}>
+                            Host ·{" "}
+                            <Text style={styles.requestOrganizerLink}>
+                              {request.session?.organizer?.display_name ||
+                                "Unknown"}
+                            </Text>{" "}
+                            · {formatDate(request.requested_at)}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={styles.cancelReqBtn}
+                          onPress={() => handleCancelRequest(request.id)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.cancelReqBtnText}>
+                            Cancel Request
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+
+            {activeTab === "notifications" &&
+              (notifications.length === 0 ? (
+                <EmptyState
+                  icon="notifications-off-outline"
+                  title="No notifications"
+                  text="You're all caught up."
+                />
+              ) : (
+                <View style={styles.notifCard}>
+                  {notifications.map((notification, index) => (
+                    <TouchableOpacity
+                      key={notification.id}
+                      style={[
+                        styles.notifItem,
+                        index === 0 && { borderTopWidth: 0 },
+                      ]}
+                      onPress={() => handleNotificationPress(notification)}
+                      activeOpacity={0.75}
+                    >
+                      <View
+                        style={[
+                          styles.notifIconCircle,
+                          !notification.is_read && styles.notifIconUnread,
+                        ]}
+                      >
+                        <Ionicons
+                          name="notifications-outline"
+                          size={15}
+                          color={
+                            notification.is_read
+                              ? FINOVA.textMuted
+                              : FINOVA.greenDeep
+                          }
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.notifHeader}>
+                          <Text
+                            style={[
+                              styles.notifTitle,
+                              !notification.is_read && styles.notifTitleUnread,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {notification.title}
+                          </Text>
+                          <Text style={styles.notifTime}>
+                            {formatDate(notification.created_at, true)}
                           </Text>
                         </View>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                ))}
-            </>
-          )}
-        </View>
+                        <Text style={styles.notifMessage}>
+                          {notification.message}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ))}
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -611,263 +669,322 @@ export default function DashboardScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: FINOVA.canvas,
   },
   scrollContent: {
-    paddingBottom: 32,
-  },
-  header: {
-    backgroundColor: COLORS.dark,
-    paddingTop: TOP_INSET,
+    paddingTop: TOP_INSET + 2,
     paddingHorizontal: 18,
-    paddingBottom: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingBottom: TAB_BAR_OFFSET,
   },
-  headerTopRow: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 18,
   },
-  profilePill: {
+  topActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 11,
-    flex: 1,
-    marginRight: 12,
+    gap: 8,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: COLORS.lime,
-  },
-  avatarFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.darkElevated,
-    borderWidth: 2,
-    borderColor: COLORS.lime,
+  glassCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: FINOVA.glass,
+    borderWidth: 1,
+    borderColor: FINOVA.glassBorder,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+    position: "relative",
+  },
+  avatarImg: {
+    width: "100%",
+    height: "100%",
   },
   avatarInitial: {
-    color: COLORS.lime,
-    fontSize: 18,
-    fontWeight: "700",
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 14,
   },
-  greeting: {
-    color: "#94a3b8",
+  unreadPing: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: FINOVA.lime,
+  },
+
+  // Matte Obsidian Hero Card
+  heroCard: {
+    backgroundColor: FINOVA.obsidian,
+    borderRadius: 24,
+    padding: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 22,
+    ...CARD_SHADOW,
+  },
+  heroLeft: {
+    flex: 1,
+  },
+  heroTitle: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 18,
+    lineHeight: 23,
+    letterSpacing: -0.45,
+  },
+  heroSub: {
+    fontFamily: FONT.regular,
+    color: "rgba(255, 255, 255, 0.56)",
     fontSize: 12,
+    marginTop: 5,
   },
-  userName: {
-    color: "#ffffff",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  logoutBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: "rgba(239, 68, 68, 0.14)",
-    borderWidth: 1,
-    borderColor: "rgba(248, 113, 113, 0.35)",
-  },
-  logoutBtnText: {
-    color: "#fca5a5",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  quickActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  primaryAction: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: COLORS.lime,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  primaryActionText: {
-    color: COLORS.dark,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  secondaryAction: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: COLORS.darkElevated,
-    borderWidth: 1,
-    borderColor: "#334155",
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  secondaryActionText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  body: {
+  heroPillBtn: {
+    alignSelf: "flex-start",
+    marginTop: 14,
     paddingHorizontal: 16,
-    marginTop: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: FINOVA.obsidianSoft,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
   },
-  statsRow: {
+  heroPillText: {
+    fontFamily: FONT.medium,
+    color: "#FFFFFF",
+    fontSize: 12,
+    letterSpacing: -0.1,
+  },
+  heroTileGrid: {
+    width: 94,
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 14,
+    flexWrap: "wrap",
+    gap: 5,
   },
-  statCard: {
-    flex: 1,
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: 13,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-  },
-  statCardActive: {
-    borderColor: COLORS.lime,
-  },
-  statIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  heroTile: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
   },
-  statValue: {
-    fontSize: 21,
-    fontWeight: "800",
-    color: COLORS.text,
+  heroTileLit: {
+    backgroundColor: "#232624",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.09)",
   },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-  tabBar: {
+
+  // Sections
+  sectionHeader: {
     flexDirection: "row",
-    backgroundColor: COLORS.mutedBg,
-    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontFamily: FONT.medium,
+    fontSize: 14,
+    color: FINOVA.text,
+    letterSpacing: -0.2,
+  },
+  sectionAction: {
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+  },
+
+  // 2-Column Stat Cards
+  balanceRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 20,
+  },
+  balanceCard: {
+    flex: 1,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    ...CARD_SHADOW,
+  },
+  balanceCardActive: {
+    borderColor: "rgba(95, 152, 72, 0.45)",
+  },
+  balanceIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: FINOVA.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  balanceLabel: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+  },
+  balanceValue: {
+    fontFamily: FONT.semibold,
+    fontSize: 26,
+    color: FINOVA.text,
+    marginTop: 2,
+    letterSpacing: -0.8,
+    fontVariant: ["tabular-nums"],
+  },
+
+  // 4-Icon Shortcuts Card
+  shortcutsCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    marginBottom: 20,
+    ...CARD_SHADOW,
+  },
+  shortcutItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 7,
+  },
+  shortcutIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: FINOVA.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shortcutLabel: {
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.textSecondary,
+    letterSpacing: -0.1,
+  },
+
+  // Segmented Control
+  segmentBar: {
+    flexDirection: "row",
+    backgroundColor: FINOVA.card,
+    borderRadius: 999,
     padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     marginBottom: 14,
+    ...CARD_SHADOW,
   },
-  tabPill: {
+  segmentPill: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 5,
     paddingVertical: 9,
-    borderRadius: 10,
-  },
-  tabPillActive: {
-    backgroundColor: COLORS.card,
-    elevation: 1,
-  },
-  tabPillText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.textMuted,
-  },
-  tabPillTextActive: {
-    color: COLORS.text,
-  },
-  tabBadge: {
-    backgroundColor: COLORS.card,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
     borderRadius: 999,
   },
-  tabBadgeActive: {
-    backgroundColor: COLORS.limeBg,
+  segmentPillActive: {
+    backgroundColor: FINOVA.obsidian,
   },
-  tabBadgeText: {
+  segmentText: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+  },
+  segmentTextActive: {
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+  },
+  segmentCount: {
+    fontFamily: FONT.semibold,
     fontSize: 11,
-    fontWeight: "700",
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
+    fontVariant: ["tabular-nums"],
   },
-  tabBadgeTextActive: {
-    color: COLORS.limeHover,
+  segmentCountActive: {
+    color: FINOVA.lime,
   },
+
   loadingBox: {
-    paddingVertical: 44,
+    paddingVertical: 40,
     alignItems: "center",
     gap: 10,
   },
   loadingText: {
-    fontSize: 14,
-    color: COLORS.textMuted,
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    color: FINOVA.textMuted,
   },
   listGap: {
     gap: 12,
   },
+
+  // Empty State
   emptyCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 18,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     padding: 26,
     alignItems: "center",
+    ...CARD_SHADOW,
   },
   emptyIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: COLORS.limeBg,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.text,
+    fontFamily: FONT.semibold,
+    fontSize: 15,
+    color: FINOVA.text,
+    letterSpacing: -0.2,
   },
   emptyText: {
+    fontFamily: FONT.regular,
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: FINOVA.textMuted,
     textAlign: "center",
-    marginTop: 6,
+    marginTop: 5,
     lineHeight: 19,
   },
   emptyActionBtn: {
     marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.lime,
-    paddingHorizontal: 18,
+    backgroundColor: FINOVA.obsidian,
+    paddingHorizontal: 20,
     paddingVertical: 11,
-    borderRadius: 10,
+    borderRadius: 999,
   },
   emptyActionText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.dark,
+    fontFamily: FONT.semibold,
+    fontSize: 13,
+    color: "#FFFFFF",
   },
+
+  // Requests Card
   requestCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 16,
+    borderColor: FINOVA.border,
+    padding: 18,
+    ...CARD_SHADOW,
   },
   requestHeader: {
     flexDirection: "row",
@@ -877,85 +994,84 @@ const styles = StyleSheet.create({
   },
   requestTitle: {
     flex: 1,
+    fontFamily: FONT.semibold,
     fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.text,
+    color: FINOVA.text,
+    letterSpacing: -0.25,
   },
   pendingBadge: {
-    backgroundColor: COLORS.amberBg,
-    paddingHorizontal: 9,
+    backgroundColor: FINOVA.amberBg,
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 999,
   },
   pendingBadgeText: {
+    fontFamily: FONT.medium,
     fontSize: 11,
-    fontWeight: "700",
-    color: COLORS.amber,
+    color: FINOVA.amber,
   },
   requestMetaList: {
-    marginTop: 10,
-    gap: 5,
-  },
-  requestMetaItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+    marginTop: 8,
+    gap: 3,
   },
   requestMetaText: {
+    fontFamily: FONT.regular,
     fontSize: 13,
-    color: COLORS.textMuted,
-    flex: 1,
+    color: FINOVA.textMuted,
   },
   requestOrganizer: {
     marginTop: 10,
+    fontFamily: FONT.regular,
     fontSize: 12,
-    color: COLORS.textSubtle,
+    color: FINOVA.textMuted,
   },
   requestOrganizerLink: {
-    color: COLORS.text,
-    fontWeight: "600",
+    fontFamily: FONT.medium,
+    color: FINOVA.text,
   },
   cancelReqBtn: {
     marginTop: 14,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: COLORS.dangerBg,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: FINOVA.dangerBg,
     borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
+    borderColor: FINOVA.dangerBorder,
   },
   cancelReqBtnText: {
+    fontFamily: FONT.semibold,
     fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.danger,
+    color: FINOVA.danger,
   },
+
+  // Notifications Card
   notifCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     overflow: "hidden",
+    ...CARD_SHADOW,
   },
   notifItem: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 10,
-    padding: 15,
+    gap: 12,
+    padding: 16,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: FINOVA.border,
   },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.lime,
-    marginTop: 6,
+  notifIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: FINOVA.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  unreadDotRead: {
-    backgroundColor: "transparent",
+  notifIconUnread: {
+    backgroundColor: FINOVA.greenSoft,
   },
   notifHeader: {
     flexDirection: "row",
@@ -965,21 +1081,23 @@ const styles = StyleSheet.create({
   },
   notifTitle: {
     flex: 1,
+    fontFamily: FONT.medium,
     fontSize: 14,
-    fontWeight: "500",
-    color: COLORS.text,
+    color: FINOVA.text,
   },
   notifTitleUnread: {
-    fontWeight: "700",
+    fontFamily: FONT.semibold,
   },
   notifTime: {
+    fontFamily: FONT.regular,
     fontSize: 11,
-    color: COLORS.textSubtle,
+    color: FINOVA.textSubtle,
   },
   notifMessage: {
-    marginTop: 4,
+    marginTop: 3,
+    fontFamily: FONT.regular,
     fontSize: 13,
     lineHeight: 18,
-    color: COLORS.textMuted,
+    color: FINOVA.textMuted,
   },
 });

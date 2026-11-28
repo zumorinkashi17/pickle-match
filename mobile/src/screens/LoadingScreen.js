@@ -3,13 +3,17 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
   Image,
+  StyleSheet,
   Animated,
   Easing,
   StatusBar,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { AmbientWash } from "../components/AmbientHeader";
+import { FINOVA, FONT, FLOAT_SHADOW } from "../theme/finovaTheme";
+
+const OFFICIAL_LOGO = require("../../assets/logo.png");
 
 const SPLASH_DURATION = 2500;
 const STATUS_INTERVAL = 850;
@@ -18,17 +22,6 @@ const STATUS_MESSAGES = [
   "Securing your session",
   "Getting the court ready",
 ];
-
-const COLORS = {
-  dark: "#0f172a",
-  darkElevated: "#1e293b",
-  lime: "#84cc16",
-  white: "#ffffff",
-  slate400: "#94a3b8",
-  divider: "#1e293b",
-};
-
-const LOGO = require("../../assets/pickle-match.png");
 
 export default function LoadingScreen({ onFinish }) {
   const insets = useSafeAreaInsets();
@@ -43,9 +36,8 @@ export default function LoadingScreen({ onFinish }) {
   const shimmerAnim = useRef(new Animated.Value(0)).current;
 
   const [statusIndex, setStatusIndex] = useState(0);
-  const [trackWidth, setTrackWidth] = useState(220);
+  const [trackWidth, setTrackWidth] = useState(200);
 
-  // Finish splash after SPLASH_DURATION
   useEffect(() => {
     const timer = setTimeout(() => {
       onFinish?.();
@@ -53,24 +45,23 @@ export default function LoadingScreen({ onFinish }) {
     return () => clearTimeout(timer);
   }, [onFinish]);
 
-  // Staggered entrance + breathing pulse + ambient glow
   useEffect(() => {
     Animated.sequence([
       Animated.timing(logoAnim, {
         toValue: 1,
-        duration: 750,
+        duration: 700,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(titleAnim, {
         toValue: 1,
-        duration: 550,
+        duration: 500,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(footerAnim, {
         toValue: 1,
-        duration: 500,
+        duration: 450,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
@@ -119,7 +110,6 @@ export default function LoadingScreen({ onFinish }) {
     };
   }, [logoAnim, titleAnim, footerAnim, pulseAnim, glowAnim]);
 
-  // Progress bar & shimmer
   useEffect(() => {
     Animated.timing(progressAnim, {
       toValue: 1,
@@ -141,7 +131,6 @@ export default function LoadingScreen({ onFinish }) {
     return () => shimmerLoop.stop();
   }, [progressAnim, shimmerAnim]);
 
-  // Rotating status messages
   useEffect(() => {
     const interval = setInterval(() => {
       Animated.timing(statusAnim, {
@@ -166,27 +155,27 @@ export default function LoadingScreen({ onFinish }) {
 
   const logoScale = logoAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.85, 1],
+    outputRange: [0.88, 1],
   });
   const logoTranslateY = logoAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [20, 0],
+    outputRange: [18, 0],
   });
   const titleTranslateY = titleAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [15, 0],
+    outputRange: [12, 0],
   });
   const pulseScale = pulseAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.04],
+    outputRange: [1, 1.035],
   });
   const glowScale = glowAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1.08],
+    outputRange: [1, 1.12],
   });
   const footerTranslateY = footerAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [15, 0],
+    outputRange: [12, 0],
   });
   const progressTranslateX = progressAnim.interpolate({
     inputRange: [0, 1],
@@ -206,52 +195,55 @@ export default function LoadingScreen({ onFinish }) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.dark} />
+      <StatusBar
+        barStyle="light-content"
+        translucent
+        backgroundColor="transparent"
+      />
 
-      {/* Ambient Background Glows */}
-      <View style={styles.backgroundLayer} pointerEvents="none">
-        <Animated.View
-          style={[
-            styles.glow,
-            styles.glowTop,
-            { transform: [{ scale: glowScale }] },
-          ]}
-        />
-        <View style={[styles.glow, styles.glowBottom]} />
-      </View>
+      {/* Luminous Finova Top Wash */}
+      <AmbientWash height={420} />
 
       <View style={styles.contentContainer}>
-        {/* Logo & Brand */}
         <View style={styles.logoSection}>
           <Animated.View
             style={[
               styles.logoWrapper,
               {
                 opacity: logoAnim,
-                transform: [{ translateY: logoTranslateY }, { scale: logoScale }],
+                transform: [
+                  { translateY: logoTranslateY },
+                  { scale: logoScale },
+                ],
               },
             ]}
           >
             <Animated.View
-              style={[styles.logoRing, { transform: [{ scale: pulseScale }] }]}
+              style={[styles.orbHalo, { transform: [{ scale: glowScale }] }]}
+            />
+            <Animated.View
+              style={[styles.logoCard, { transform: [{ scale: pulseScale }] }]}
             >
-              <Image source={LOGO} style={styles.logoImage} resizeMode="cover" />
+              <Image
+                source={OFFICIAL_LOGO}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
             </Animated.View>
           </Animated.View>
 
           <Animated.View
             style={{
+              alignItems: "center",
               opacity: titleAnim,
               transform: [{ translateY: titleTranslateY }],
             }}
           >
-            <Text style={styles.logoText}>
-              Pickle<Text style={styles.logoTextAccent}>Match</Text>
-            </Text>
+            <Text style={styles.tagline}>Court discovery & matchmaking</Text>
           </Animated.View>
         </View>
 
-        {/* Progress Bar & Status */}
+        {/* Minimalist Progress Bar & Status */}
         <Animated.View
           style={[
             styles.bottomSection,
@@ -294,28 +286,7 @@ export default function LoadingScreen({ onFinish }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
-  },
-  backgroundLayer: {
-    ...StyleSheet.absoluteFillObject,
-    overflow: "hidden",
-  },
-  glow: {
-    position: "absolute",
-    borderRadius: 999,
-    backgroundColor: "rgba(132, 204, 22, 0.10)",
-  },
-  glowTop: {
-    width: 340,
-    height: 340,
-    top: -150,
-    right: -130,
-  },
-  glowBottom: {
-    width: 280,
-    height: 280,
-    bottom: -120,
-    left: -110,
+    backgroundColor: FINOVA.canvas,
   },
   contentContainer: {
     flex: 1,
@@ -327,71 +298,73 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    gap: 12,
+    gap: 18,
   },
   logoWrapper: {
-    marginBottom: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  logoRing: {
-    width: 132,
-    height: 132,
-    borderRadius: 66,
-    padding: 4,
-    borderWidth: 2.5,
-    borderColor: COLORS.lime,
-    backgroundColor: COLORS.darkElevated,
-    shadowColor: COLORS.lime,
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 10,
+  orbHalo: {
+    position: "absolute",
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+    backgroundColor: "rgba(95, 152, 72, 0.14)",
+  },
+  logoCard: {
+    width: 158,
+    height: 142,
+    borderRadius: 34,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: FINOVA.border,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 12,
+    ...FLOAT_SHADOW,
   },
   logoImage: {
     width: "100%",
     height: "100%",
-    borderRadius: 62,
   },
-  logoText: {
-    fontSize: 38,
-    fontWeight: "900",
-    color: COLORS.white,
-    letterSpacing: -1.2,
-  },
-  logoTextAccent: {
-    color: COLORS.lime,
+  tagline: {
+    fontFamily: FONT.medium,
+    fontSize: 13,
+    color: FINOVA.textMuted,
+    letterSpacing: -0.1,
   },
   bottomSection: {
     width: "100%",
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 28,
   },
   progressTrack: {
-    width: 220,
-    height: 6,
+    width: 200,
+    height: 4,
     borderRadius: 999,
-    backgroundColor: COLORS.divider,
+    backgroundColor: FINOVA.surfaceSubtle,
     overflow: "hidden",
-    marginBottom: 18,
+    marginBottom: 14,
     position: "relative",
   },
   progressFill: {
     width: "100%",
     height: "100%",
     borderRadius: 999,
-    backgroundColor: COLORS.lime,
+    backgroundColor: FINOVA.obsidian,
   },
   shimmerOverlay: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    width: 60,
-    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    width: 56,
+    backgroundColor: "rgba(255, 255, 255, 0.45)",
   },
   loadingText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.slate400,
-    letterSpacing: 0.5,
+    fontFamily: FONT.medium,
+    fontSize: 12,
+    color: FINOVA.textMuted,
+    letterSpacing: 0.1,
     textAlign: "center",
   },
 });

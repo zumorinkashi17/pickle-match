@@ -1,3 +1,4 @@
+// mobile/src/screens/HomeScreen.js
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -9,29 +10,20 @@ import {
   StatusBar,
   Platform,
   ScrollView,
-  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { publicApi } from "../api";
-
-const { height: SCREEN_HEIGHT } = Dimensions.get("window");
-const TOP_INSET =
-  Platform.OS === "android" ? (StatusBar.currentHeight || 28) + 12 : 54;
-
-const COLORS = {
-  dark: "#0f172a",
-  darkCard: "#1e293b",
-  lime: "#84cc16",
-  limeHover: "#4d7c0f",
-  limeBg: "rgba(132, 204, 22, 0.16)",
-  white: "#ffffff",
-  slate300: "#cbd5e1",
-  slate400: "#94a3b8",
-  border: "rgba(255,255,255,0.12)",
-};
+import { AmbientWash } from "../components/AmbientHeader";
+import { BrandLogo } from "../components/BrandLogo";
+import {
+  FINOVA,
+  FONT,
+  TOP_INSET,
+  CARD_SHADOW,
+  FLOAT_SHADOW,
+} from "../theme/finovaTheme";
 
 const ASSETS = {
-  logo: require("../../assets/pickle-match.png"),
   court: require("../../assets/pickleball-court.jpg"),
   findLevel: require("../../assets/find-your-level.jpg"),
   organize: require("../../assets/organize-effortlessly.jpg"),
@@ -76,7 +68,9 @@ export default function HomeScreen({ navigation }) {
       .getStats()
       .then((res) => {
         if (!cancelled) {
-          setStats(res?.data?.overview ?? res?.overview ?? res?.data ?? res ?? null);
+          setStats(
+            res?.data?.overview ?? res?.overview ?? res?.data ?? res ?? null
+          );
         }
       })
       .catch((err) => {
@@ -95,82 +89,79 @@ export default function HomeScreen({ navigation }) {
         backgroundColor="transparent"
       />
 
+      <AmbientWash height={360} />
+
       <ScrollView
         bounces={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Full-bleed Mobile Hero */}
-        <ImageBackground
-          source={ASSETS.court}
-          style={styles.heroBg}
-          resizeMode="cover"
-        >
-          <View style={styles.heroOverlay}>
-            {/* Top Brand Bar */}
-            <View style={styles.topBar}>
-              <View style={styles.brandBadge}>
-                <Image
-                  source={ASSETS.logo}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
-                <Text style={styles.brandText}>PickleMatch</Text>
-              </View>
+        {/* Top Brand Bar */}
+        <View style={styles.topBar}>
+          <BrandLogo tone="light" size={22} />
 
-              <View style={styles.livePill}>
-                <View style={styles.liveDot} />
-                <Text style={styles.liveText}>
-                  {stats ? `${formatNumber(stats.total_players)} Players` : "Live"}
-                </Text>
-              </View>
-            </View>
+          <View style={styles.livePill}>
+            <View style={styles.liveDot} />
+            <Text style={styles.liveText}>
+              {stats ? `${formatNumber(stats.total_players)} Players` : "Live"}
+            </Text>
+          </View>
+        </View>
 
-            {/* Bottom Hero Copy */}
-            <View style={styles.heroBottom}>
+        {/* Rounded Editorial Hero Card */}
+        <View style={styles.heroCardWrap}>
+          <ImageBackground
+            source={ASSETS.court}
+            style={styles.heroBg}
+            imageStyle={styles.heroImg}
+            resizeMode="cover"
+          >
+            <View style={styles.heroOverlay}>
               <View style={styles.tagPill}>
-                <Ionicons name="sparkles" size={13} color={COLORS.lime} />
+                <View style={styles.tagDot} />
                 <Text style={styles.tagText}>Skill-based matchmaking</Text>
               </View>
 
-              <Text style={styles.headline}>
-                Find Your Perfect{"\n"}
-                <Text style={{ color: COLORS.lime }}>Pickleball Match</Text>
-              </Text>
+              <View>
+                <Text style={styles.headline}>
+                  Find Your Perfect{"\n"}
+                  <Text style={styles.headlineAccent}>Pickleball Match</Text>
+                </Text>
 
-              <Text style={styles.subheadline}>
-                Join open games near you, match with players at your level, and
-                hit the court faster.
-              </Text>
-
-              {/* Compact Stats Row */}
-              <View style={styles.statsRow}>
-                <View style={styles.statChip}>
-                  <Text style={styles.statNum}>
-                    {stats ? formatNumber(stats.total_players) : "—"}
-                  </Text>
-                  <Text style={styles.statLbl}>Players</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statChip}>
-                  <Text style={styles.statNum}>
-                    {stats
-                      ? formatNumber(stats.active_venues ?? stats.total_venues)
-                      : "—"}
-                  </Text>
-                  <Text style={styles.statLbl}>Courts</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.statChip}>
-                  <Text style={styles.statNum}>
-                    {stats ? formatNumber(stats.sessions_this_week) : "—"}
-                  </Text>
-                  <Text style={styles.statLbl}>This Week</Text>
-                </View>
+                <Text style={styles.subheadline}>
+                  Join open games near you, match with players at your level,
+                  and hit the court faster.
+                </Text>
               </View>
             </View>
+          </ImageBackground>
+        </View>
+
+        {/* Clean 3-Column Live Stats Card */}
+        <View style={styles.statsCard}>
+          <View style={styles.statChip}>
+            <Text style={styles.statNum}>
+              {stats ? formatNumber(stats.total_players) : "—"}
+            </Text>
+            <Text style={styles.statLbl}>Players</Text>
           </View>
-        </ImageBackground>
+          <View style={styles.statDivider} />
+          <View style={styles.statChip}>
+            <Text style={styles.statNum}>
+              {stats
+                ? formatNumber(stats.active_venues ?? stats.total_venues)
+                : "—"}
+            </Text>
+            <Text style={styles.statLbl}>Courts</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statChip}>
+            <Text style={styles.statNum}>
+              {stats ? formatNumber(stats.sessions_this_week) : "—"}
+            </Text>
+            <Text style={styles.statLbl}>This Week</Text>
+          </View>
+        </View>
 
         {/* Horizontal Swipeable Feature Cards */}
         <View style={styles.highlightsSection}>
@@ -189,7 +180,11 @@ export default function HomeScreen({ navigation }) {
                 />
                 <View style={styles.highlightBody}>
                   <View style={styles.highlightIcon}>
-                    <Ionicons name={item.icon} size={16} color={COLORS.lime} />
+                    <Ionicons
+                      name={item.icon}
+                      size={15}
+                      color={FINOVA.obsidian}
+                    />
                   </View>
                   <Text style={styles.highlightTitle}>{item.title}</Text>
                   <Text style={styles.highlightSub} numberOfLines={2}>
@@ -202,7 +197,7 @@ export default function HomeScreen({ navigation }) {
         </View>
       </ScrollView>
 
-      {/* Fixed Bottom Action Dock */}
+      {/* Fixed Clean Bottom Action Dock */}
       <View style={styles.bottomDock}>
         <TouchableOpacity
           style={styles.primaryBtn}
@@ -210,7 +205,7 @@ export default function HomeScreen({ navigation }) {
           activeOpacity={0.85}
         >
           <Text style={styles.primaryBtnText}>Get Started Free</Text>
-          <Ionicons name="arrow-forward" size={18} color={COLORS.dark} />
+          <Ionicons name="arrow-forward" size={16} color={FINOVA.lime} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -231,178 +226,183 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: FINOVA.canvas,
   },
   scrollContent: {
-    paddingBottom: 150,
-  },
-  heroBg: {
-    width: "100%",
-    minHeight: Math.max(460, SCREEN_HEIGHT * 0.58),
-  },
-  heroOverlay: {
-    flex: 1,
-    justifyContent: "space-between",
-    paddingTop: TOP_INSET,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    backgroundColor: "rgba(15, 23, 42, 0.72)",
+    paddingTop: TOP_INSET + 4,
+    paddingBottom: 156,
   },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  brandBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  logo: {
-  width: 24,
-  height: 24,
-  borderRadius: 12,
-  overflow: "hidden",
-},
-  brandText: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: "800",
+    paddingHorizontal: 18,
+    marginBottom: 18,
   },
   livePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
-    paddingHorizontal: 11,
+    backgroundColor: FINOVA.glass,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.glassBorder,
   },
   liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: COLORS.lime,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: FINOVA.lime,
   },
   liveText: {
-    color: COLORS.slate300,
+    fontFamily: FONT.medium,
+    color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: "600",
   },
-  heroBottom: {
-    marginTop: 48,
+  heroCardWrap: {
+    marginHorizontal: 18,
+    borderRadius: 26,
+    overflow: "hidden",
+    ...FLOAT_SHADOW,
+  },
+  heroBg: {
+    width: "100%",
+    height: 310,
+  },
+  heroImg: {
+    borderRadius: 26,
+  },
+  heroOverlay: {
+    flex: 1,
+    justifyContent: "space-between",
+    padding: 20,
+    backgroundColor: "rgba(19, 21, 20, 0.56)",
   },
   tagPill: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: COLORS.limeBg,
+    backgroundColor: "rgba(19, 21, 20, 0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 999,
-    marginBottom: 12,
+  },
+  tagDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: FINOVA.lime,
   },
   tagText: {
-    color: COLORS.lime,
-    fontSize: 12,
-    fontWeight: "700",
+    fontFamily: FONT.medium,
+    color: "#FFFFFF",
+    fontSize: 11,
   },
   headline: {
-    color: COLORS.white,
-    fontSize: 32,
-    fontWeight: "800",
-    lineHeight: 38,
-    letterSpacing: -0.4,
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.7,
+  },
+  headlineAccent: {
+    color: FINOVA.lime,
   },
   subheadline: {
-    color: COLORS.slate300,
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 10,
+    fontFamily: FONT.regular,
+    color: "rgba(255, 255, 255, 0.82)",
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 8,
   },
-  statsRow: {
+  statsCard: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 20,
-    backgroundColor: "rgba(15, 23, 42, 0.72)",
-    borderRadius: 14,
+    marginHorizontal: 18,
+    marginTop: 14,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 12,
+    borderColor: FINOVA.border,
+    paddingVertical: 15,
+    ...CARD_SHADOW,
   },
   statChip: {
     flex: 1,
     alignItems: "center",
   },
   statNum: {
-    color: COLORS.white,
-    fontSize: 17,
-    fontWeight: "800",
+    fontFamily: FONT.semibold,
+    color: FINOVA.text,
+    fontSize: 18,
+    letterSpacing: -0.4,
+    fontVariant: ["tabular-nums"],
   },
   statLbl: {
-    color: COLORS.slate400,
+    fontFamily: FONT.regular,
+    color: FINOVA.textMuted,
     fontSize: 11,
     marginTop: 2,
   },
   statDivider: {
     width: 1,
     height: 24,
-    backgroundColor: COLORS.border,
+    backgroundColor: FINOVA.borderStrong,
   },
   highlightsSection: {
     paddingTop: 22,
   },
   sectionTitle: {
-    color: COLORS.white,
-    fontSize: 17,
-    fontWeight: "700",
+    fontFamily: FONT.medium,
+    color: FINOVA.text,
+    fontSize: 15,
+    letterSpacing: -0.2,
     paddingHorizontal: 20,
     marginBottom: 12,
   },
   carousel: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     gap: 12,
   },
   highlightCard: {
-    width: 210,
-    backgroundColor: COLORS.darkCard,
-    borderRadius: 16,
+    width: 214,
+    backgroundColor: FINOVA.card,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: FINOVA.border,
     overflow: "hidden",
+    ...CARD_SHADOW,
   },
   highlightImg: {
     width: "100%",
-    height: 105,
+    height: 112,
   },
   highlightBody: {
-    padding: 12,
+    padding: 14,
   },
   highlightIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: COLORS.limeBg,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: FINOVA.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 9,
   },
   highlightTitle: {
-    color: COLORS.white,
+    fontFamily: FONT.semibold,
+    color: FINOVA.text,
     fontSize: 14,
-    fontWeight: "700",
+    letterSpacing: -0.2,
   },
   highlightSub: {
-    color: COLORS.slate400,
+    fontFamily: FONT.regular,
+    color: FINOVA.textMuted,
     fontSize: 12,
     lineHeight: 17,
     marginTop: 3,
@@ -412,10 +412,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: COLORS.dark,
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingHorizontal: 20,
+    borderTopColor: FINOVA.border,
+    paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: Platform.OS === "ios" ? 30 : 20,
     gap: 10,
@@ -425,25 +425,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: COLORS.lime,
-    paddingVertical: 15,
-    borderRadius: 14,
+    backgroundColor: FINOVA.obsidian,
+    paddingVertical: 16,
+    borderRadius: 999,
   },
   primaryBtnText: {
-    color: COLORS.dark,
-    fontSize: 16,
-    fontWeight: "800",
+    fontFamily: FONT.semibold,
+    color: "#FFFFFF",
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
   secondaryBtn: {
     alignItems: "center",
     paddingVertical: 6,
   },
   secondaryBtnText: {
-    color: COLORS.slate400,
+    fontFamily: FONT.regular,
+    color: FINOVA.textMuted,
     fontSize: 14,
   },
   loginLink: {
-    color: COLORS.lime,
-    fontWeight: "700",
+    fontFamily: FONT.semibold,
+    color: FINOVA.greenDeep,
   },
 });
