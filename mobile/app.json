@@ -39,16 +39,17 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase { *; }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class * extends androidx.work.InputMerger { *; }"
           }
         }
       ]
     ],
-    "owner": "junjosephps-team",
     "extra": {
       "eas": {
-        "projectId": "a1a079cd-2c34-47a9-aa76-e47a4896d5b4"
+        "projectId": "7af7c503-539e-4bea-bed1-7de5e25e35c1"
       }
-    }
+    },
+    "owner": "supersuave"
   }
 }
