@@ -61,7 +61,7 @@ function openDirections(court) {
     ? `${lat},${lng}`
     : encodeURIComponent([court.name, court.address].filter(Boolean).join(", "));
 
-  const url = `[https://www.google.com/maps/dir/?api=1&destination=$](https://www.google.com/maps/dir/?api=1&destination=$){destination}`;
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
   Linking.openURL(url).catch((err) =>
     console.error("Failed to open maps:", err)
   );
